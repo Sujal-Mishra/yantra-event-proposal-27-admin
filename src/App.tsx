@@ -1,9 +1,10 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
-import {ArrowLeft, ArrowRight, CalendarDays, ClipboardList, LayoutDashboard, LogOut, Menu, RefreshCw, ShieldCheck, X, CircleAlert, LockKeyhole} from 'lucide-react';
+import {ArrowLeft, ArrowRight, CalendarDays, ClipboardList, LayoutDashboard, LogOut, Menu, RefreshCw, ShieldCheck, X, CircleAlert, LockKeyhole, UsersRound} from 'lucide-react';
 import type {AdminApi,AuthPort,Identity,Provider,Status} from './contracts';
 import {errorMessage} from './api';
 import {Dashboard} from './Dashboard';
 import {ProposalList} from './ProposalList';
+import {AdminManagement} from './AdminManagement';
 import {ProposalDetail} from './ProposalDetail';
 import {readRoute,routeHash,type View,type WorkspaceRoute} from './navigation';
 
@@ -19,6 +20,7 @@ export function ConfigurationError({message}:{message:string}){return <GateShell
 const initials=(identity:Identity)=>identity.name.trim().split(/\s+/).slice(0,2).map(part=>part[0]).join('').toUpperCase()||'A';
 export function App({auth,api,microsoftEnabled=false,preview=false}:{auth:AuthPort;api:AdminApi;microsoftEnabled?:boolean;preview?:boolean}){
  const [gate,setGate]=useState<Gate>('checking'),[identity,setIdentity]=useState<Identity|null>(null),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false);
+ const [superAdmin,setSuperAdmin]=useState(false);
  const [route,setRoute]=useState<WorkspaceRoute>(readRoute),[refresh,setRefresh]=useState(0),[detailRefresh,setDetailRefresh]=useState(0),[mobileNav,setMobileNav]=useState(false);
  const {view,status:initialStatus,selected}=route;
  const routeRef=useRef(route);
@@ -50,7 +52,7 @@ export function App({auth,api,microsoftEnabled=false,preview=false}:{auth:AuthPo
  },[]);
  const generation=useRef(0);const mounted=useRef(true);
  const operation=useRef(false);
- function clearWorkspace(){setIdentity(null);setMobileNav(false);guard.current={dirty:false,busy:false};}
+ function clearWorkspace(){setSuperAdmin(false);setIdentity(null);setMobileNav(false);guard.current={dirty:false,busy:false};}
  async function restore(){
    const current=++generation.current;
    const valid=()=>mounted.current&&current===generation.current;
@@ -58,9 +60,11 @@ export function App({auth,api,microsoftEnabled=false,preview=false}:{auth:AuthPo
    try{
     const user=await auth.session();if(!valid())return;
     if(!user){clearWorkspace();setGate('signed-out');return}
-    const allowed=await api.role();if(!valid())return;
+    const role=api.accessRole?await api.accessRole():{isAdmin:await api.role(),isSuperAdmin:false};if(!valid())return;
+    const allowed=role.isAdmin===true;
     if(!allowed){clearWorkspace();setIdentity(user);setGate('denied');return}
-    setIdentity(user);setGate('authorized');
+    setSuperAdmin(role.isSuperAdmin===true);setIdentity(user);setGate('authorized');
+    if(routeRef.current.view==='access'&&role.isSuperAdmin!==true)updateRoute({view:'overview'});
    }catch(error){if(valid()){clearWorkspace();setNotice(errorMessage(error));setGate('error')}}
  }
  useEffect(()=>{
@@ -107,16 +111,17 @@ export function App({auth,api,microsoftEnabled=false,preview=false}:{auth:AuthPo
    <div className="sidebar-label">WORKSPACE</div>
    <nav className="nav-list">
     {([{view:'overview',label:'Overview',icon:LayoutDashboard},{view:'proposals',label:'Proposals',icon:ClipboardList},{view:'schedule',label:'Schedule',icon:CalendarDays}] as const).map(item=><button key={item.view} type="button" className={'nav-item'+(view===item.view?' is-active':'')} aria-current={view===item.view?'page':undefined} onClick={()=>navigate(item.view)}><item.icon size={18}/>{item.label}</button>)}
+    {superAdmin&&<button type="button" className={'nav-item'+(view==='access'?' is-active':'')} aria-current={view==='access'?'page':undefined} onClick={()=>navigate('access')}><UsersRound size={18}/> Admin access</button>}
    </nav>
    <div className="sidebar-foot"><div className="sidebar-label">SIGNED IN AS</div><div className="sidebar-user"><div className="user-avatar">{initials(identity)}</div><div className="user-info"><strong>{identity.name}</strong><small title={identity.email}>{identity.email}</small></div></div><button className="nav-item" type="button" onClick={()=>void signOut()} disabled={busy}><LogOut size={17}/> Sign out</button><div className="sidebar-footer-label">YANTRA / ADMIN 2027</div></div>
   </aside>
   {mobileNav&&<button aria-label="Close navigation" type="button" className="nav-scrim" onClick={()=>setMobileNav(false)}></button>}
   <div className="main-area">
-   <header className="topbar"><div className="topbar-left"><button className="icon-button mobile-menu" aria-label={mobileNav?'Close navigation':'Open navigation'} onClick={()=>setMobileNav(v=>!v)} aria-expanded={mobileNav} aria-controls="admin-navigation">{mobileNav?<X size={22}/>:<Menu size={22}/>}</button><div className="breadcrumb"><span>Admin workspace</span><span>/</span><strong>{selected?'Proposal detail':view==='overview'?'Overview':view==='schedule'?'Schedule':'Proposals'}</strong></div></div><div className="topbar-actions"><span className="session-indicator"><ShieldCheck size={16}/> Admin verified</span>{selected&&<button type="button" className="icon-button" title="Refresh proposal" aria-label="Refresh current view" onClick={refreshView}><RefreshCw size={18}/></button>}</div></header>
+   <header className="topbar"><div className="topbar-left"><button className="icon-button mobile-menu" aria-label={mobileNav?'Close navigation':'Open navigation'} onClick={()=>setMobileNav(v=>!v)} aria-expanded={mobileNav} aria-controls="admin-navigation">{mobileNav?<X size={22}/>:<Menu size={22}/>}</button><div className="breadcrumb"><span>Admin workspace</span><span>/</span><strong>{selected?'Proposal detail':view==='overview'?'Overview':view==='schedule'?'Schedule':view==='access'?'Admin access':'Proposals'}</strong></div></div><div className="topbar-actions"><span className="session-indicator"><ShieldCheck size={16}/> {superAdmin?'Super Admin':'Admin verified'}</span>{selected&&<button type="button" className="icon-button" title="Refresh proposal" aria-label="Refresh current view" onClick={refreshView}><RefreshCw size={18}/></button>}</div></header>
    {preview&&<div className="preview-banner"><CircleAlert size={18}/> <strong>Preview workspace:</strong> Synthetic sample proposals only. No live data is read or changed.</div>}
    <main id="workspace-content" className="content workspace-content" tabIndex={-1} ref={workspace}>
     <div hidden={!!selected}>
-      {view==='overview'?<Dashboard api={api} onOpen={openProposal} onBrowse={status=>navigate('proposals',status)} onSchedule={()=>navigate('schedule')} refresh={refresh}/>:
+      {view==='access'?(superAdmin?<AdminManagement api={api} onGuardChange={setGuard}/>:<p role="alert">This page requires Super Admin access.</p>):view==='overview'?<Dashboard api={api} onOpen={openProposal} onBrowse={status=>navigate('proposals',status)} onSchedule={()=>navigate('schedule')} refresh={refresh}/>:
         <ProposalList key={view+':'+String(initialStatus)} api={api} onOpen={openProposal} initialStatus={initialStatus} schedule={view==='schedule'} refresh={refresh}/>}
     </div>
     {selected&&<ProposalDetail key={selected+':'+detailRefresh} api={api} id={selected} onBack={backToList} onChanged={()=>setRefresh(x=>x+1)} onGuardChange={setGuard} backLabel={view==='overview'?'Back to overview':view==='schedule'?'Back to schedule':'Back to proposals'}/>}

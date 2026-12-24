@@ -1,4 +1,4 @@
-import type {AdminApi,AuthPort,Audit,Conflict,List,ListParams,Proposal,StatusUpdate,LogisticsUpdate,ProposalDocument} from './contracts';
+import type {AccessOverview,AdminApi,AuthPort,Audit,Conflict,List,ListParams,Proposal,StatusUpdate,LogisticsUpdate,ProposalDocument} from './contracts';
 export class ApiError extends Error {
   constructor(readonly status:number,readonly code:string,message:string,readonly details?:unknown){super(message);this.name='ApiError'}
 }
@@ -46,6 +46,9 @@ export function createApi(rawOrigin:string,auth:AuthPort,sessionLost:()=>void,fe
     return result.data as T;
   }
   return {
+    accessRole:signal=>json<{isAdmin:boolean;isSuperAdmin:boolean}>('/admin/status',signal),
+    accessOverview:signal=>json<AccessOverview>('/admin/access',signal),
+    setAdminAccess:(email,active)=>json<{email:string;active:boolean}>('/admin/access',undefined,{email,active}),
     async role(signal){return (await json<{isAdmin:boolean}>('/admin/status',signal)).isAdmin===true},
     options:signal=>json<string[]>('/admin/options',signal),
     list(params,signal){const query=new URLSearchParams();for(const [key,value] of Object.entries(params))if(value!==undefined&&value!=='')query.set(key,String(value));return json<List<Proposal>>('/admin/all-submissions?'+query.toString(),signal)},

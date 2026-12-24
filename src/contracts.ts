@@ -26,7 +26,13 @@ export interface StatusUpdate {status:Status;admin_note?:string;force?:true}
 export interface LogisticsUpdate {preferred_venue:string;start_at:string;end_at:string;force?:true}
 export type DocumentKind = 'budget'|'event_description';
 export interface ProposalDocument {kind:DocumentKind;file_name:string;content_type:string;updated_at:string;url:string}
+export interface AccessGrant {email:string;active:boolean;updated_at:string;updated_by:string}
+export interface AccessEvent {id:string;actor_email:string;target_email:string;action:'granted'|'revoked';created_at:string}
+export interface AccessOverview {superAdmins:string[];grants:AccessGrant[];history:AccessEvent[]}
 export interface AdminApi {
+ accessRole?(signal?:AbortSignal):Promise<{isAdmin:boolean;isSuperAdmin:boolean}>;
+ accessOverview?(signal?:AbortSignal):Promise<AccessOverview>;
+ setAdminAccess?(email:string,active:boolean):Promise<{email:string;active:boolean}>;
  role(signal?:AbortSignal):Promise<boolean>;
  options(signal?:AbortSignal):Promise<string[]>;
  list(params:ListParams,signal?:AbortSignal):Promise<List<Proposal>>;
