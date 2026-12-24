@@ -1,7 +1,8 @@
+'use client';
 import {useEffect,useRef,useState} from 'react';
 import {RefreshCw,ShieldCheck,UserPlus,UserRoundX} from 'lucide-react';
-import type {AccessOverview,AdminApi} from './contracts';
-import {errorMessage} from './api';
+import type {AccessOverview,AdminApi} from '@/lib/contracts';
+import {errorMessage} from '@/lib/api';
 
 export function AdminManagement({api,onGuardChange}:{api:AdminApi;onGuardChange:(value:{dirty:boolean;busy:boolean})=>void}){
  const [data,setData]=useState<AccessOverview|null>(null),[email,setEmail]=useState(''),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');

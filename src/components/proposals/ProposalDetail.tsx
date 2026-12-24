@@ -1,10 +1,11 @@
-import {SchedulingSuggestions} from './SchedulingSuggestions';
-import type {ScheduleSuggestion} from './schedulingSuggestions';
+'use client';
+import {SchedulingSuggestions} from '@/components/proposals/SchedulingSuggestions';
+import type {ScheduleSuggestion} from '@/lib/schedulingSuggestions';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { AlertTriangle, ArrowLeft, CalendarClock, Check, ChevronDown, ClipboardList, Download, FileText, History, ImageOff, MapPin, Star, Users } from 'lucide-react';
-import { ApiError, errorMessage, venueClashes } from './api';
-import { statusLabels, typeLabels, type AdminApi, type Audit, type Conflict, type LogisticsUpdate, type Proposal, type ProposalDocument, type Status, type StatusUpdate } from './contracts';
-import { dateLabel, inputToIso, istInput, money, timeLabel } from './time';
+import { ApiError, errorMessage, venueClashes } from '@/lib/api';
+import { statusLabels, typeLabels, type AdminApi, type Audit, type Conflict, type LogisticsUpdate, type Proposal, type ProposalDocument, type Status, type StatusUpdate } from '@/lib/contracts';
+import { dateLabel, inputToIso, istInput, money, timeLabel } from '@/lib/time';
 
 type Props = { api: AdminApi; id: string; onBack: () => void; onChanged: () => void; onGuardChange:(value:{dirty:boolean;busy:boolean})=>void; backLabel:string };
 type Mutation = { kind: 'decision'; body: StatusUpdate } | { kind: 'logistics'; body: LogisticsUpdate } | { kind: 'featured'; rank: number | null };

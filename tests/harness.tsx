@@ -1,11 +1,9 @@
+'use client';
 // Development-only synthetic preview. Not imported by the production entry.
-import {createRoot} from 'react-dom/client';
-import {App} from '../src/App';
-import {createApi} from '../src/api';
-import type {AccessEvent,AccessGrant,AuthPort,Audit,EventType,Proposal,Status} from '../src/contracts';
-import type {VenueRecord,VenueWindowInput,VenueInput} from '../src/venueRegistry';
-import '../src/styles.css';
-import '../src/faculty.css';
+import {App} from '../src/components/App';
+import {createApi} from '../src/lib/api';
+import type {AccessEvent,AccessGrant,AuthPort,Audit,EventType,Proposal,Status} from '../src/lib/contracts';
+import type {VenueRecord,VenueWindowInput,VenueInput} from '../src/lib/venueRegistry';
 const search=new URLSearchParams(window.location.search);
 let active=search.get('session')!=='none';
 const permitted=search.get('role')!=='denied';
@@ -213,4 +211,4 @@ const fixtureFetch:typeof fetch=async(input,init)=>{
  return failure(404,'NOT_FOUND','Unknown action');
 };
 const api=createApi(window.location.origin,auth,()=>window.dispatchEvent(new Event('yantra:session-lost')),fixtureFetch);
-createRoot(document.getElementById('root')!).render(<App auth={auth} api={api} preview/>);
+export function PreviewHarness(){return <App auth={auth} api={api} preview/>;}

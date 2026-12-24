@@ -3,7 +3,7 @@ import {BetterAuthReactAdapter} from '@neon/auth/react/adapters';
 import type {AuthPort,Provider} from './contracts';
 export function createInstitutionalAuth(url:string):AuthPort{
  const endpoint=new URL(url);
- if(endpoint.protocol!=='https:'||endpoint.username||endpoint.password||endpoint.hash||endpoint.search||!endpoint.pathname.endsWith('/auth'))throw new Error('VITE_NEON_AUTH_URL must be the HTTPS Neon Auth endpoint.');
+ if(endpoint.protocol!=='https:'||endpoint.username||endpoint.password||endpoint.hash||endpoint.search||!endpoint.pathname.endsWith('/auth'))throw new Error('NEXT_PUBLIC_NEON_AUTH_URL must be the HTTPS Neon Auth endpoint.');
  const client=createAuthClient(url,{adapter:BetterAuthReactAdapter({fetchOptions:{credentials:'include'}})});
  return {
    async session(){const {data,error}=await client.getSession();if(error)throw new Error('Unable to restore your session.');return data?.user?{name:data.user.name||data.user.email,email:data.user.email}:null},

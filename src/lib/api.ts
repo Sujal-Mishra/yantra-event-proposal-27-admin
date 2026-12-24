@@ -31,7 +31,7 @@ export function venueClashes(error:unknown):Conflict[]{
 }
 export function createApi(rawOrigin:string,auth:AuthPort,sessionLost:()=>void,fetcher:typeof fetch=fetch):AdminApi {
   const base=new URL(rawOrigin);
-  if(!['http:','https:'].includes(base.protocol)||base.username||base.password||base.pathname!=='/'||base.search||base.hash)throw new Error('VITE_API_URL must be an API origin');
+  if(!['http:','https:'].includes(base.protocol)||base.username||base.password||base.pathname!=='/'||base.search||base.hash)throw new Error('NEXT_PUBLIC_API_URL must be an API origin');
   const origin=base.origin;
   async function request(path:string,signal?:AbortSignal,body?:unknown){
     if(signal?.aborted)throw new DOMException('Aborted','AbortError');

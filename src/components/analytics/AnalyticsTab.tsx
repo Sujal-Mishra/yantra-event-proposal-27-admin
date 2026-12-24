@@ -1,12 +1,12 @@
+'use client';
 import {useEffect,useState,type FormEvent} from 'react';
 import {BarChart3,CalendarDays,CheckCircle2,ClipboardList,Clock3,MapPin,RefreshCw,UsersRound} from 'lucide-react';
-import type {AdminApi,Status,EventType} from './contracts';
-import {statusLabels,typeLabels} from './contracts';
-import {errorMessage} from './api';
-import {dateLabel,todayIST} from './time';
-import {dateShift} from './venueSchedule';
-import {validAnalyticsRange,type AnalyticsGroup,type AnalyticsRange,type AnalyticsResult,type AnalyticsStatusCounts} from './analytics';
-import './analytics.css';
+import type {AdminApi,Status,EventType} from '@/lib/contracts';
+import {statusLabels,typeLabels} from '@/lib/contracts';
+import {errorMessage} from '@/lib/api';
+import {dateLabel,todayIST} from '@/lib/time';
+import {dateShift} from '@/lib/venueSchedule';
+import {validAnalyticsRange,type AnalyticsGroup,type AnalyticsRange,type AnalyticsResult,type AnalyticsStatusCounts} from '@/lib/analytics';
 
 const statusOrder:Status[]=['approved','pending','under_consideration','rejected'];
 const fmt=(n:number)=>n.toLocaleString('en-IN',{maximumFractionDigits:1});

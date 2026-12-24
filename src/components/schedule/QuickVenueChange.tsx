@@ -1,10 +1,10 @@
+'use client';
 import {useEffect,useRef,useState} from 'react';
 import {AlertTriangle,ArrowRight,CheckCircle2,MapPin,Search,UsersRound,X} from 'lucide-react';
-import type {AdminApi} from './contracts';
-import {errorMessage} from './api';
-import {dateLabel,timeLabel} from './time';
-import {sameBooking,type VenueBookingSnapshot,type VenueOptionsResult} from './venueChange';
-import './quickVenueChange.css';
+import type {AdminApi} from '@/lib/contracts';
+import {errorMessage} from '@/lib/api';
+import {dateLabel,timeLabel} from '@/lib/time';
+import {sameBooking,type VenueBookingSnapshot,type VenueOptionsResult} from '@/lib/venueChange';
 
 type Guard={dirty:boolean;busy:boolean};
 type Props={

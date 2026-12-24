@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {pathToFileURL} from 'node:url';
 
-const base=process.env.YANTRA_PREVIEW_URL||'http://127.0.0.1:5187';
+const base=process.env.YANTRA_PREVIEW_URL||'http://localhost:3000';
 const driver=process.env.YANTRA_BROWSER_DRIVER,executablePath=process.env.YANTRA_CHROME_EXECUTABLE;
 test('venue registry: isolated creation, capacity, dated opening hours and mobile navigation',{skip:!driver||!executablePath,timeout:60000},async()=>{
  const {chromium}=await import(pathToFileURL(driver).href);
@@ -10,7 +10,7 @@ test('venue registry: isolated creation, capacity, dated opening hours and mobil
  const context=await browser.newContext({viewport:{width:1440,height:1000}});
  try{
   const page=await context.newPage();const errors=[];page.on('pageerror',err=>errors.push(err.message));
-  await page.goto(base+'/tests/preview.html#/venues');
+  await page.goto(base+'/preview#/venues');
   await page.getByRole('heading',{name:'Venue management'}).waitFor();
   await page.getByText('No venues registered yet').waitFor();
   await page.getByRole('button',{name:'Add venue'}).click();
@@ -60,7 +60,7 @@ test('Manage venue immediately reveals and focuses the editor from a six-card di
  try{
   const page=await browser.newPage({viewport:{width:1440,height:860}}),errors=[];
   page.on('pageerror',err=>errors.push(err.message));
-  await page.goto(base+'/tests/preview.html?venueDirectory=demo#/venues');
+  await page.goto(base+'/preview?venueDirectory=demo#/venues');
   await page.getByText('6 registered · 6 active',{exact:true}).waitFor();
   for(const [width,height,room] of [[1440,860,1],[390,844,6]]){
    await page.setViewportSize({width,height});

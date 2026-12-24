@@ -1,15 +1,16 @@
+'use client';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {ArrowLeft, ArrowRight, CalendarDays, ClipboardList, LayoutDashboard, LogOut, Menu, RefreshCw, ShieldCheck, X, CircleAlert, LockKeyhole, UsersRound, Building2, BarChart3} from 'lucide-react';
-import type {AdminApi,AuthPort,Identity,Provider,Status} from './contracts';
-import {errorMessage} from './api';
-import {Dashboard} from './Dashboard';
-import {ProposalList} from './ProposalList';
-import {ScheduleWorkspace} from './VenueSchedule';
-import {AnalyticsTab} from './AnalyticsTab';
-import {VenueManagement} from './VenueManagement';
-import {AdminManagement} from './AdminManagement';
-import {ProposalDetail} from './ProposalDetail';
-import {readRoute,routeHash,type View,type WorkspaceRoute} from './navigation';
+import type {AdminApi,AuthPort,Identity,Provider,Status} from '@/lib/contracts';
+import {errorMessage} from '@/lib/api';
+import {Dashboard} from '@/components/dashboard/Dashboard';
+import {ProposalList} from '@/components/proposals/ProposalList';
+import {ScheduleWorkspace} from '@/components/schedule/VenueSchedule';
+import {AnalyticsTab} from '@/components/analytics/AnalyticsTab';
+import {VenueManagement} from '@/components/venues/VenueManagement';
+import {AdminManagement} from '@/components/admin/AdminManagement';
+import {ProposalDetail} from '@/components/proposals/ProposalDetail';
+import {readRoute,routeHash,type View,type WorkspaceRoute} from '@/lib/navigation';
 
 type Gate='checking'|'signed-out'|'authorized'|'denied'|'expired'|'error';
 function Brand(){return <div className="brand"><div className="brand-mark" aria-hidden="true"><span></span><span></span><span></span></div><div className="brand-text"><strong>YANTRA <span>'27</span></strong><small>EVENT OPERATIONS</small></div></div>}

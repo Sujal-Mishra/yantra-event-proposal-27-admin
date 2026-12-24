@@ -1,14 +1,14 @@
+'use client';
 import {useEffect,useMemo,useState} from 'react';
 import {AlertTriangle, CalendarDays, ChevronLeft, ChevronRight, Clock3, LayoutList, MapPin, RefreshCw, UsersRound, GanttChartSquare, ArrowUpRight, CalendarSearch} from 'lucide-react';
-import type {AdminApi,EventType} from './contracts';
-import {typeLabels} from './contracts';
-import {errorMessage} from './api';
-import {dateLabel,timeLabel,todayIST} from './time';
-import {ProposalList} from './ProposalList';
-import {QuickVenueChange} from './QuickVenueChange';
-import type {VenueBookingSnapshot} from './venueChange';
-import {clock,dateShift,focusedHours,timelineRows,venueKey,dayStart,type ScheduleDay,type PositionedBooking} from './venueSchedule';
-import './venueSchedule.css';
+import type {AdminApi,EventType} from '@/lib/contracts';
+import {typeLabels} from '@/lib/contracts';
+import {errorMessage} from '@/lib/api';
+import {dateLabel,timeLabel,todayIST} from '@/lib/time';
+import {ProposalList} from '@/components/proposals/ProposalList';
+import {QuickVenueChange} from '@/components/schedule/QuickVenueChange';
+import type {VenueBookingSnapshot} from '@/lib/venueChange';
+import {clock,dateShift,focusedHours,timelineRows,venueKey,dayStart,type ScheduleDay,type PositionedBooking} from '@/lib/venueSchedule';
 
 const number=(n:number)=>n.toLocaleString('en-IN');
 const ROW_HEIGHT=77;

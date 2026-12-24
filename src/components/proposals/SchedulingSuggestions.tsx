@@ -1,10 +1,10 @@
+'use client';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowDownRight, CalendarSearch, Check, Clock3, MapPin, UsersRound } from 'lucide-react';
-import type { Proposal } from './contracts';
-import { errorMessage } from './api';
-import { dateLabel, istInput, timeLabel, todayIST } from './time';
-import type { ScheduleSuggestion, SuggestionParams, SuggestionResult } from './schedulingSuggestions';
-import './schedulingSuggestions.css';
+import type { Proposal } from '@/lib/contracts';
+import { errorMessage } from '@/lib/api';
+import { dateLabel, istInput, timeLabel, todayIST } from '@/lib/time';
+import type { ScheduleSuggestion, SuggestionParams, SuggestionResult } from '@/lib/schedulingSuggestions';
 
 interface Props {
   proposal: Pick<Proposal, 'id' | 'start_at' | 'end_at' | 'expected_capacity'>;

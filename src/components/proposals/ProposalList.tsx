@@ -1,9 +1,10 @@
+'use client';
 import { useEffect, useState } from 'react';
 import { AlertCircle, ArrowUpRight, CalendarDays, ChevronLeft, ChevronRight, ClipboardList, RefreshCcw, Search } from 'lucide-react';
-import type { AdminApi, EventType, List, ListParams, Proposal, Status } from './contracts';
-import { statusLabels, typeLabels } from './contracts';
-import { errorMessage } from './api';
-import { dateLabel, timeLabel, todayIST } from './time';
+import type { AdminApi, EventType, List, ListParams, Proposal, Status } from '@/lib/contracts';
+import { statusLabels, typeLabels } from '@/lib/contracts';
+import { errorMessage } from '@/lib/api';
+import { dateLabel, timeLabel, todayIST } from '@/lib/time';
 
 interface ProposalListProps {
   api: AdminApi;

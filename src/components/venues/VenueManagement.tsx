@@ -1,10 +1,10 @@
+'use client';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Building2, CalendarClock, Check, Plus, RefreshCw, Trash2, Users } from 'lucide-react';
-import type { AdminApi } from './contracts';
-import { errorMessage } from './api';
-import { inputToIso, istInput, todayIST } from './time';
-import type { VenueInput, VenueRecord, VenueRegistryDay, VenueWindowInput } from './venueRegistry';
-import './venueManagement.css';
+import type { AdminApi } from '@/lib/contracts';
+import { errorMessage } from '@/lib/api';
+import { inputToIso, istInput, todayIST } from '@/lib/time';
+import type { VenueInput, VenueRecord, VenueRegistryDay, VenueWindowInput } from '@/lib/venueRegistry';
 
 type WindowForm = { key: number; start: string; end: string };
 type VenueForm = { id: string; name: string; building: string; capacity: string; equipment: string; active: boolean; revision?: string };

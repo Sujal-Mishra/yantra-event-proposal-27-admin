@@ -1,9 +1,10 @@
+'use client';
 import { useEffect, useState } from 'react';
 import { AlertCircle, ArrowRight, ArrowUpRight, CalendarDays, CheckCircle2, ClipboardList, Clock3, Hourglass, RefreshCcw, XCircle } from 'lucide-react';
-import type { AdminApi, Proposal, Status } from './contracts';
-import { statusLabels, typeLabels } from './contracts';
-import { dateLabel, timeLabel } from './time';
-import { errorMessage } from './api';
+import type { AdminApi, Proposal, Status } from '@/lib/contracts';
+import { statusLabels, typeLabels } from '@/lib/contracts';
+import { dateLabel, timeLabel } from '@/lib/time';
+import { errorMessage } from '@/lib/api';
 
 interface DashboardProps {
   api: AdminApi;
