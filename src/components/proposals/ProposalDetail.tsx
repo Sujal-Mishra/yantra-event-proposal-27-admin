@@ -51,7 +51,7 @@ function Logo({api,proposal}:{api:AdminApi;proposal:Proposal}) {
       setUrl(localUrl);
     }).catch(()=>{if(!controller.signal.aborted)setFailed(true);});
     return ()=>{controller.abort();if(localUrl)URL.revokeObjectURL(localUrl);};
-  },[api,proposal.id,proposal.logo_url,proposal.updated_at]);
+  },[api,proposal.id,proposal.logo_url]);
   return <div className="proposal-logo">
     {url&&!failed?<img src={url} alt={proposal.event_title+' logo'} onError={()=>setFailed(true)}/>:
     <span title={proposal.logo_url?failed?'Logo unavailable':'Loading logo':'No logo submitted'} aria-label={proposal.logo_url?failed?'Logo unavailable':'Loading logo':'No logo submitted'}><ImageOff size={24}/></span>}

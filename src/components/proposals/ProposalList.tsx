@@ -4,7 +4,7 @@ import { AlertCircle, ArrowUpRight, CalendarDays, ChevronLeft, ChevronRight, Cli
 import type { AdminApi, EventType, List, ListParams, Proposal, Status } from '@/lib/contracts';
 import { statusLabels, typeLabels } from '@/lib/contracts';
 import { errorMessage } from '@/lib/api';
-import { dateLabel, timeLabel, todayIST } from '@/lib/time';
+import { dateLabel, timeLabel, todayIST, upcomingCursor } from '@/lib/time';
 
 interface ProposalListProps {
   api: AdminApi;
@@ -37,7 +37,7 @@ function requestParams(filters: Filters, schedule: boolean): ListParams {
   const [sortField, sortDirection] = filters.sort.split(':') as [NonNullable<ListParams['sortField']>, NonNullable<ListParams['sortDirection']>];
   // Schedule is always upcoming and approved. A user-selected later date can narrow it.
   const start_date = schedule
-    ? (filters.fromDate && filters.fromDate > todayIST() ? filters.fromDate : new Date().toISOString())
+    ? (filters.fromDate && filters.fromDate > todayIST() ? filters.fromDate : upcomingCursor())
     : (filters.fromDate || undefined);
   return {
     page: filters.page,

@@ -1,7 +1,5 @@
 'use client';
-import dynamic from 'next/dynamic';
-
-const AdminPortal = dynamic(() => import('./AdminPortal'), { ssr: false, loading: () => null });
+import AdminPortal from './AdminPortal';
 
 export default function Portal() {
   return <AdminPortal />;

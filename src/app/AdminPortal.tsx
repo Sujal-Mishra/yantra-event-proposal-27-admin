@@ -15,7 +15,7 @@ export default function AdminPortal() {
       const apiUrl = process.env.NEXT_PUBLIC_API_URL;
       if (!authUrl || !apiUrl) throw new Error('Configure NEXT_PUBLIC_API_URL and NEXT_PUBLIC_NEON_AUTH_URL in an environment file.');
       const auth = createInstitutionalAuth(authUrl);
-      const api = createApi(apiUrl, auth, () => window.dispatchEvent(new Event('yantra:session-lost')));
+      const api = createApi(apiUrl, auth, () => window.dispatchEvent(new Event('yantra:session-lost')), fetch, () => window.dispatchEvent(new Event('yantra:permission-lost')));
       return { auth, api, microsoftEnabled: process.env.NEXT_PUBLIC_MICROSOFT_ENABLED === 'true' };
     } catch (error) {
       return { error: error instanceof Error ? error.message : 'Invalid configuration' };

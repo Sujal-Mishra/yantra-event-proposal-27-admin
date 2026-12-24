@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { AlertCircle, ArrowRight, ArrowUpRight, CalendarDays, CheckCircle2, ClipboardList, Clock3, Hourglass, RefreshCcw, XCircle } from 'lucide-react';
 import type { AdminApi, Proposal, Status } from '@/lib/contracts';
 import { statusLabels, typeLabels } from '@/lib/contracts';
-import { dateLabel, timeLabel } from '@/lib/time';
+import { dateLabel, timeLabel, upcomingCursor } from '@/lib/time';
 import { errorMessage } from '@/lib/api';
 
 interface DashboardProps {
@@ -73,7 +73,7 @@ export function Dashboard({ api, onOpen, onBrowse, onSchedule, refresh }: Dashbo
       count('under_consideration'),
       count('approved'),
       count('rejected'),
-      api.list({ page: 1, limit: 4, status: 'approved', start_date: new Date().toISOString(), sortField: 'date', sortDirection: 'asc' }, signal)
+      api.list({ page: 1, limit: 4, status: 'approved', start_date: upcomingCursor(), sortField: 'date', sortDirection: 'asc' }, signal)
     ]).then(([total, pending, underConsideration, approved, rejected, upcoming]) => {
       if (!live || signal.aborted) return;
       setState({

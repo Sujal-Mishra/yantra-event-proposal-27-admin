@@ -7,13 +7,13 @@ export type Status = 'pending' | 'under_consideration' | 'approved' | 'rejected'
 export type EventType = 'tech_competition' | 'hackathon' | 'workshop' | 'tech_talk';
 export type Provider = 'google' | 'microsoft';
 export interface Identity { name: string; email: string }
-export interface AuthPort { session(): Promise<Identity|null>; signIn(provider: Provider): Promise<void>; signOut(): Promise<void>; token(): Promise<string> }
+export interface AuthPort { session(): Promise<Identity|null>; signIn(provider: Provider): Promise<void|'redirected'>; signOut(): Promise<void>; token(): Promise<string> }
 export interface Proposal {
   id:string; created_at:string; updated_at:string; submitted_by_user_id:string; submitted_by_email:string;
   status:Status; admin_note:string|null; featured_rank:number|null; logo_url:string|null;
   cc_name:string; collaborating_cc:string|null; type:EventType; event_title:string; description:string;
   expected_capacity:number; preferred_venue:string; start_at:string; end_at:string; duration_minutes:number; is_overnight:boolean;
-  expected_sponsorship:number; expected_prize_money:number|null; poc_name:string; poc_registration_number:string; poc_contact:string;
+  expected_sponsorship:number; expected_prize_money?:number|null; poc_name:string; poc_registration_number:string; poc_contact:string;
   eligibility_first_year:boolean; eligibility_second_year:boolean; eligibility_third_year:boolean; eligibility_fourth_year:boolean;
   details:Record<string,unknown>;
   event_category?:string|null; event_subcategory?:string|null; chief_guest_judge_details?:string|null;
