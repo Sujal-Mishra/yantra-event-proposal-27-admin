@@ -296,7 +296,7 @@ function LoadedDetail({api,proposal:initial,onBack,onChanged,onGuardChange,backL
       <div><span>Venue</span><strong>{proposal.preferred_venue||'Not specified'}</strong></div>
       <div><span>Starts (IST)</span><strong>{displayMoment(proposal.start_at)}</strong></div>
       <div><span>Expected capacity</span><strong>{proposal.expected_capacity.toLocaleString('en-IN')}</strong></div>
-      <button type="button" className="button button-secondary" onClick={()=>document.getElementById('review-decision')?.scrollIntoView({block:'start'})}>Go to review decision</button>
+      <button type="button" className="button button-secondary" onClick={()=>{const target=document.getElementById('review-decision');target?.scrollIntoView({block:'start'});target?.focus({preventScroll:true});}}>Go to review decision</button>
     </div>
     <div className="detail-grid">
       <div className="detail-main">
@@ -305,7 +305,7 @@ function LoadedDetail({api,proposal:initial,onBack,onChanged,onGuardChange,backL
         <AuditHistory api={api} id={proposal.id} revision={revision}/>
       </div>
       <aside className="detail-controls" aria-label="Administrative controls">
-        <section id="review-decision" className="panel detail-section">
+        <section id="review-decision" tabIndex={-1} className="panel detail-section">
           <header className="panel-header"><div><p className="eyebrow">Review</p><h2><ClipboardList size={19}/> Decision</h2></div></header>
           <form className="form-stack fields" onSubmit={submitDecision}>
             <label>Review status<select value={decision} disabled={controlsDisabled} onChange={e=>{setDecision(e.target.value as Status);resetMessage();}}>

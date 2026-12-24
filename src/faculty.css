@@ -118,3 +118,4 @@ input:not([type=checkbox]):not([type=radio]), select, textarea { font-size: 1rem
  .stats-grid .stat-card:not(:first-child) { min-height: 116px; }
  .review-summary .button { font-size: .85rem; }
 }
+.search-input input[type="search"] { padding-left: 40px; }
