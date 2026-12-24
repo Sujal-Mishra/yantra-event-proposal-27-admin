@@ -1,10 +1,11 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
-import {ArrowLeft, ArrowRight, CalendarDays, ClipboardList, LayoutDashboard, LogOut, Menu, RefreshCw, ShieldCheck, X, CircleAlert, LockKeyhole, UsersRound, Building2} from 'lucide-react';
+import {ArrowLeft, ArrowRight, CalendarDays, ClipboardList, LayoutDashboard, LogOut, Menu, RefreshCw, ShieldCheck, X, CircleAlert, LockKeyhole, UsersRound, Building2, BarChart3} from 'lucide-react';
 import type {AdminApi,AuthPort,Identity,Provider,Status} from './contracts';
 import {errorMessage} from './api';
 import {Dashboard} from './Dashboard';
 import {ProposalList} from './ProposalList';
 import {ScheduleWorkspace} from './VenueSchedule';
+import {AnalyticsTab} from './AnalyticsTab';
 import {VenueManagement} from './VenueManagement';
 import {AdminManagement} from './AdminManagement';
 import {ProposalDetail} from './ProposalDetail';
@@ -112,19 +113,19 @@ export function App({auth,api,microsoftEnabled=false,preview=false}:{auth:AuthPo
    <Brand/>
    <div className="sidebar-label">WORKSPACE</div>
    <nav className="nav-list">
-    {([{view:'overview',label:'Overview',icon:LayoutDashboard},{view:'proposals',label:'Proposals',icon:ClipboardList},{view:'schedule',label:'Schedule',icon:CalendarDays},{view:'venues',label:'Venues',icon:Building2}] as const).map(item=><button key={item.view} type="button" className={'nav-item'+(view===item.view?' is-active':'')} aria-current={view===item.view?'page':undefined} onClick={()=>navigate(item.view)}><item.icon size={18}/>{item.label}</button>)}
+    {([{view:'overview',label:'Overview',icon:LayoutDashboard},{view:'proposals',label:'Proposals',icon:ClipboardList},{view:'schedule',label:'Schedule',icon:CalendarDays},{view:'venues',label:'Venues',icon:Building2},{view:'analytics',label:'Analytics',icon:BarChart3}] as const).map(item=><button key={item.view} type="button" className={'nav-item'+(view===item.view?' is-active':'')} aria-current={view===item.view?'page':undefined} onClick={()=>navigate(item.view)}><item.icon size={18}/>{item.label}</button>)}
     {superAdmin&&<button type="button" className={'nav-item'+(view==='access'?' is-active':'')} aria-current={view==='access'?'page':undefined} onClick={()=>navigate('access')}><UsersRound size={18}/> Admin access</button>}
    </nav>
    <div className="sidebar-foot"><div className="sidebar-label">SIGNED IN AS</div><div className="sidebar-user"><div className="user-avatar">{initials(identity)}</div><div className="user-info"><strong>{identity.name}</strong><small title={identity.email}>{identity.email}</small></div></div><button className="nav-item" type="button" onClick={()=>void signOut()} disabled={busy}><LogOut size={17}/> Sign out</button><div className="sidebar-footer-label">YANTRA / ADMIN 2027</div></div>
   </aside>
   {mobileNav&&<button aria-label="Close navigation" type="button" className="nav-scrim" onClick={()=>setMobileNav(false)}></button>}
   <div className="main-area">
-   <header className="topbar"><div className="topbar-left"><button className="icon-button mobile-menu" aria-label={mobileNav?'Close navigation':'Open navigation'} onClick={()=>setMobileNav(v=>!v)} aria-expanded={mobileNav} aria-controls="admin-navigation">{mobileNav?<X size={22}/>:<Menu size={22}/>}</button><div className="breadcrumb"><span>Admin workspace</span><span>/</span><strong>{selected?'Proposal detail':view==='overview'?'Overview':view==='schedule'?'Schedule':view==='venues'?'Venues':view==='access'?'Admin access':'Proposals'}</strong></div></div><div className="topbar-actions"><span className="session-indicator"><ShieldCheck size={16}/> {superAdmin?'Super Admin':'Admin verified'}</span>{selected&&<button type="button" className="icon-button" title="Refresh proposal" aria-label="Refresh current view" onClick={refreshView}><RefreshCw size={18}/></button>}</div></header>
+   <header className="topbar"><div className="topbar-left"><button className="icon-button mobile-menu" aria-label={mobileNav?'Close navigation':'Open navigation'} onClick={()=>setMobileNav(v=>!v)} aria-expanded={mobileNav} aria-controls="admin-navigation">{mobileNav?<X size={22}/>:<Menu size={22}/>}</button><div className="breadcrumb"><span>Admin workspace</span><span>/</span><strong>{selected?'Proposal detail':view==='overview'?'Overview':view==='schedule'?'Schedule':view==='venues'?'Venues':view==='analytics'?'Analytics':view==='access'?'Admin access':'Proposals'}</strong></div></div><div className="topbar-actions"><span className="session-indicator"><ShieldCheck size={16}/> {superAdmin?'Super Admin':'Admin verified'}</span>{selected&&<button type="button" className="icon-button" title="Refresh proposal" aria-label="Refresh current view" onClick={refreshView}><RefreshCw size={18}/></button>}</div></header>
    {preview&&<div className="preview-banner"><CircleAlert size={18}/> <strong>Preview workspace:</strong> Synthetic sample proposals only. No live data is read or changed.</div>}
    <main id="workspace-content" className="content workspace-content" tabIndex={-1} ref={workspace}>
     <div hidden={!!selected}>
       {view==='access'?(superAdmin?<AdminManagement api={api} onGuardChange={setGuard}/>:<p role="alert">This page requires Super Admin access.</p>):view==='overview'?<Dashboard api={api} onOpen={openProposal} onBrowse={status=>navigate('proposals',status)} onSchedule={()=>navigate('schedule')} refresh={refresh}/>:
-        view==='venues'?<VenueManagement api={api} onGuardChange={setGuard} onChanged={()=>setRefresh(n=>n+1)}/>:view==='schedule'?<ScheduleWorkspace api={api} onOpen={openProposal} refresh={refresh} onGuardChange={setGuard}/>:<ProposalList key={view+':'+String(initialStatus)} api={api} onOpen={openProposal} initialStatus={initialStatus} refresh={refresh}/>}
+        view==='analytics'?<AnalyticsTab api={api} refresh={refresh}/>:view==='venues'?<VenueManagement api={api} onGuardChange={setGuard} onChanged={()=>setRefresh(n=>n+1)}/>:view==='schedule'?<ScheduleWorkspace api={api} onOpen={openProposal} refresh={refresh} onGuardChange={setGuard}/>:<ProposalList key={view+':'+String(initialStatus)} api={api} onOpen={openProposal} initialStatus={initialStatus} refresh={refresh}/>}
     </div>
     {selected&&<ProposalDetail key={selected+':'+detailRefresh} api={api} id={selected} onBack={backToList} onChanged={()=>setRefresh(x=>x+1)} onGuardChange={setGuard} backLabel={view==='overview'?'Back to overview':view==='schedule'?'Back to schedule':'Back to proposals'}/>}
    </main>

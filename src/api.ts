@@ -1,3 +1,4 @@
+import type {AnalyticsResult} from './analytics';
 import type {VenueOptionsResult,VenueBookingSnapshot} from './venueChange';
 import type {VenueRegistryDay,VenueRecord} from './venueRegistry';
 import type {SuggestionResult} from './schedulingSuggestions';
@@ -53,6 +54,7 @@ export function createApi(rawOrigin:string,auth:AuthPort,sessionLost:()=>void,fe
     venues:(date,signal)=>json<VenueRegistryDay>('/admin/venues'+(date?'?date='+encodeURIComponent(date):''),signal),
     saveVenue:(id,body)=>json<Omit<VenueRecord,'availability'>>('/admin/venues/'+urlId(id),undefined,body),
     saveVenueAvailability:(id,date,windows,expectedUpdatedAt)=>json<VenueRecord>('/admin/venues/'+urlId(id)+'/availability',undefined,{date,windows,expected_updated_at:expectedUpdatedAt}),
+    analytics:(range,signal)=>json<AnalyticsResult>('/admin/analytics'+(range?'?'+new URLSearchParams({from:range.from,to:range.to}):''),signal),
     venueOptions:(id,signal)=>json<VenueOptionsResult>('/admin/proposal/'+urlId(id)+'/venue-options',signal),
     moveVenue:(id,body)=>json<VenueBookingSnapshot>('/admin/proposal/'+urlId(id)+'/venue',undefined,body),
     suggestions:(id,params,signal)=>{const query=new URLSearchParams();for(const [key,value] of Object.entries(params))if(value!==undefined)query.set(key,String(value));return json<SuggestionResult>('/admin/proposal/'+urlId(id)+'/suggestions?'+query,signal)},

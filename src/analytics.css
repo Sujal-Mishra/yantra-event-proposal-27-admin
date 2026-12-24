@@ -1,0 +1,44 @@
+.analytics-workspace{display:grid;gap:20px;min-width:0}.analytics-workspace>.page-heading{margin-bottom:0}
+.analytics-filter{display:grid;grid-template-columns:minmax(140px,200px) minmax(140px,200px) minmax(0,1fr);gap:12px;align-items:end;padding:17px}
+.analytics-filter label{display:grid;gap:5px;font-weight:650;font-size:.9rem}
+.analytics-filter input{width:100%;min-width:0}.analytics-filter-actions{display:flex;flex-wrap:wrap;gap:8px}
+.analytics-filter>p,.analytics-filter>.error-state{grid-column:1/-1;margin:0;color:var(--muted);font-size:.86rem}
+.analytics-range-label{display:flex;align-items:center;gap:8px;font-size:.88rem;color:var(--muted);font-weight:600}
+.analytics-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.analytics-metric{display:grid;gap:6px;padding:17px;background:var(--paper);border:1px solid var(--line);border-radius:12px;min-width:0;box-shadow:var(--shadow)}
+.analytics-metric>svg{color:var(--accent)}.analytics-metric small{color:var(--muted);font-weight:650;font-size:.88rem}
+.analytics-metric strong{font-size:clamp(24px,2.3vw,34px);line-height:1.12;color:var(--ink);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.analytics-metric span{font-size:.82rem;color:var(--muted);line-height:1.4}
+.analytics-two-up{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.analytics-panel{min-width:0;display:flex;flex-direction:column;gap:15px}
+.analytics-panel-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.analytics-panel-heading h2{font-size:1.15rem;margin:0 0 5px;color:var(--ink)}
+.analytics-panel-heading p{font-size:.86rem;color:var(--muted);line-height:1.45;margin:0}
+.analytics-panel-heading>svg{color:var(--accent);flex:none}
+.analytics-small-count{font-size:.78rem;font-weight:650;color:var(--muted);white-space:nowrap;background:var(--canvas);padding:6px 9px;border-radius:8px}
+.analytics-status-bar{height:11px;background:#eceeea;border-radius:6px;display:flex;overflow:hidden;width:100%}.analytics-status-bar>span{display:block;height:100%}
+.analytics-color-approved{background:#4c9876}.analytics-color-pending{background:#d7aa58}.analytics-color-under_consideration{background:#7296b3}.analytics-color-rejected{background:#c87878}
+.analytics-review-total{display:flex;align-items:baseline;gap:8px}.analytics-review-total strong{font-size:32px}.analytics-review-total span{font-size:.86rem;color:var(--muted)}
+.analytics-status-list{display:grid;gap:11px}.analytics-status-list>div{display:grid;grid-template-columns:12px 1fr auto;align-items:center;gap:8px;font-size:.9rem}
+.analytics-status-list i{width:10px;height:10px;border-radius:3px}.analytics-status-list strong{font-variant-numeric:tabular-nums}
+.analytics-group-list,.analytics-daily-list{display:grid;gap:14px}.analytics-daily-list{max-height:360px;overflow-y:auto;padding-right:3px}
+.analytics-group-row{display:grid;gap:5px}.analytics-group-title{display:flex;justify-content:space-between;gap:12px;align-items:baseline}
+.analytics-group-title strong{overflow-wrap:anywhere;font-size:.92rem}.analytics-group-title span{white-space:nowrap;font-size:.83rem;color:var(--muted)}
+.analytics-group-row>small,.analytics-day small{font-size:.8rem;color:var(--muted)}
+.analytics-bar-track{background:#eef0ed;border-radius:6px;height:11px;overflow:hidden}.analytics-bar-width{height:100%}
+.analytics-group-list>.button{justify-self:start}
+.analytics-day{display:grid;grid-template-columns:minmax(135px,1.4fr) minmax(45px,1fr) minmax(30px,auto);align-items:center;gap:10px}
+.analytics-day strong,.analytics-day small{display:block;font-size:.88rem}.analytics-day small{font-size:.78rem;margin-top:3px}
+.analytics-day-track,.analytics-util-track{height:10px;border-radius:6px;background:#edf0ed;overflow:hidden;display:block}.analytics-day-track>span,.analytics-util-track>i{height:100%;background:#538f78;border-radius:6px;display:block}
+.analytics-day-count{text-align:right;font-variant-numeric:tabular-nums}
+.analytics-venue-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;background:var(--canvas);padding:14px;border-radius:10px}
+.analytics-venue-summary small{display:block;color:var(--muted);font-size:.85rem}.analytics-venue-summary strong{display:block;margin-top:5px;font-size:1.35rem}
+.analytics-table-wrap{overflow:auto;max-width:100%;border:1px solid var(--line);border-radius:9px}.analytics-table{border-collapse:collapse;min-width:720px;width:100%;font-size:.88rem}
+.analytics-table th,.analytics-table td{text-align:left;padding:12px;line-height:1.45;vertical-align:middle;border-bottom:1px solid var(--line)}
+.analytics-table thead th{background:var(--canvas);color:#536363;font-size:.78rem}.analytics-table tbody tr:last-child th,.analytics-table tbody tr:last-child td{border-bottom:none}
+.analytics-table tbody th{font-weight:600;min-width:160px;overflow-wrap:anywhere}.analytics-table tbody small{display:block;color:var(--muted);font-size:.77rem;font-weight:400}
+.analytics-util-cell{display:flex;align-items:center;gap:8px}.analytics-util-track{width:78px;flex:none}.analytics-util-cell strong{white-space:nowrap}
+.analytics-footnote,.analytics-empty{font-size:.86rem;color:var(--muted);line-height:1.5;margin:0}.analytics-empty{padding:16px 4px}
+.analytics-caution{background:var(--amber-soft);color:var(--amber);padding:12px;border-radius:9px;font-size:.88rem;line-height:1.45}
+@media(max-width:1000px){.analytics-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.analytics-filter{grid-template-columns:repeat(2,minmax(0,1fr))}.analytics-filter-actions{grid-column:1/-1}}
+@media(max-width:680px){.analytics-workspace{gap:14px}.analytics-two-up{grid-template-columns:minmax(0,1fr)}.analytics-metric{padding:13px}.analytics-filter{padding:13px}.analytics-filter-actions .button-primary{width:100%}.analytics-venue-summary{grid-template-columns:minmax(0,1fr);gap:9px}.analytics-day{grid-template-columns:minmax(104px,1.3fr) minmax(25px,1fr) auto}.analytics-group-title span{white-space:normal;text-align:right}.analytics-panel-heading h2{font-size:1.08rem}}
