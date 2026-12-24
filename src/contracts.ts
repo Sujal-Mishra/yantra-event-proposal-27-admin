@@ -1,3 +1,4 @@
+import type {VenueOptionsResult,VenueMoveInput,VenueBookingSnapshot} from './venueChange';
 import type {VenueRegistryDay,VenueInput,VenueWindowInput,VenueRecord} from './venueRegistry';
 import type {SuggestionParams,SuggestionResult} from './schedulingSuggestions';
 import type {ScheduleDay} from './venueSchedule';
@@ -33,6 +34,8 @@ export interface AccessGrant {email:string;active:boolean;updated_at:string;upda
 export interface AccessEvent {id:string;actor_email:string;target_email:string;action:'granted'|'revoked';created_at:string}
 export interface AccessOverview {superAdmins:string[];grants:AccessGrant[];history:AccessEvent[]}
 export interface AdminApi {
+ venueOptions?(id:string,signal?:AbortSignal):Promise<VenueOptionsResult>;
+ moveVenue?(id:string,body:VenueMoveInput):Promise<VenueBookingSnapshot>;
  venues?(date?:string,signal?:AbortSignal):Promise<VenueRegistryDay>;
  saveVenue?(id:string,body:VenueInput):Promise<Omit<VenueRecord,'availability'>>;
  saveVenueAvailability?(id:string,date:string,windows:VenueWindowInput[],expectedUpdatedAt:string):Promise<VenueRecord>;

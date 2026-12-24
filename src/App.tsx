@@ -124,7 +124,7 @@ export function App({auth,api,microsoftEnabled=false,preview=false}:{auth:AuthPo
    <main id="workspace-content" className="content workspace-content" tabIndex={-1} ref={workspace}>
     <div hidden={!!selected}>
       {view==='access'?(superAdmin?<AdminManagement api={api} onGuardChange={setGuard}/>:<p role="alert">This page requires Super Admin access.</p>):view==='overview'?<Dashboard api={api} onOpen={openProposal} onBrowse={status=>navigate('proposals',status)} onSchedule={()=>navigate('schedule')} refresh={refresh}/>:
-        view==='venues'?<VenueManagement api={api} onGuardChange={setGuard} onChanged={()=>setRefresh(n=>n+1)}/>:view==='schedule'?<ScheduleWorkspace api={api} onOpen={openProposal} refresh={refresh}/>:<ProposalList key={view+':'+String(initialStatus)} api={api} onOpen={openProposal} initialStatus={initialStatus} refresh={refresh}/>}
+        view==='venues'?<VenueManagement api={api} onGuardChange={setGuard} onChanged={()=>setRefresh(n=>n+1)}/>:view==='schedule'?<ScheduleWorkspace api={api} onOpen={openProposal} refresh={refresh} onGuardChange={setGuard}/>:<ProposalList key={view+':'+String(initialStatus)} api={api} onOpen={openProposal} initialStatus={initialStatus} refresh={refresh}/>}
     </div>
     {selected&&<ProposalDetail key={selected+':'+detailRefresh} api={api} id={selected} onBack={backToList} onChanged={()=>setRefresh(x=>x+1)} onGuardChange={setGuard} backLabel={view==='overview'?'Back to overview':view==='schedule'?'Back to schedule':'Back to proposals'}/>}
    </main>

@@ -1,22 +1,24 @@
 import {useEffect,useMemo,useState} from 'react';
-import {AlertTriangle, CalendarDays, ChevronLeft, ChevronRight, Clock3, LayoutList, MapPin, RefreshCw, UsersRound, GanttChartSquare, ArrowUpRight} from 'lucide-react';
+import {AlertTriangle, CalendarDays, ChevronLeft, ChevronRight, Clock3, LayoutList, MapPin, RefreshCw, UsersRound, GanttChartSquare, ArrowUpRight, CalendarSearch} from 'lucide-react';
 import type {AdminApi,EventType} from './contracts';
 import {typeLabels} from './contracts';
 import {errorMessage} from './api';
 import {dateLabel,timeLabel,todayIST} from './time';
 import {ProposalList} from './ProposalList';
+import {QuickVenueChange} from './QuickVenueChange';
+import type {VenueBookingSnapshot} from './venueChange';
 import {clock,dateShift,focusedHours,timelineRows,venueKey,dayStart,type ScheduleDay,type PositionedBooking} from './venueSchedule';
 import './venueSchedule.css';
 
 const number=(n:number)=>n.toLocaleString('en-IN');
 const ROW_HEIGHT=77;
-function BookingBlock({booking,from,to,onOpen}:{booking:PositionedBooking;from:number;to:number;onOpen:(id:string)=>void}){
+function BookingBlock({booking,from,to,onOpen,onSmart}:{booking:PositionedBooking;from:number;to:number;onOpen:(id:string)=>void;onSmart:(booking:PositionedBooking)=>void}){
   const left=(Math.max(booking.start,from)-from)/(to-from)*100;
   const width=(Math.min(booking.end,to)-Math.max(booking.start,from))/(to-from)*100;
   const time=timeLabel(booking.start_at)+'–'+timeLabel(booking.end_at);
   const label=booking.event_title+' · '+booking.cc_name+' · '+dateLabel(booking.start_at)+' '+timeLabel(booking.start_at)+' – '+dateLabel(booking.end_at)+' '+timeLabel(booking.end_at)+' IST · '+number(booking.expected_capacity)+' expected participants'+(booking.clash?' · Venue conflict':'');
   const overnight=booking.start===0||booking.end===1440;
-  return <button type="button" aria-label={'Open '+label} title={label} onClick={()=>onOpen(booking.id)}
+  return <button type="button" aria-label={'Open '+label} title={label} onClick={()=>onOpen(booking.id)} onContextMenu={event=>{event.preventDefault();event.currentTarget.focus({preventScroll:true});onSmart(booking)}} onKeyDown={event=>{if(event.key==='ContextMenu'||(event.shiftKey&&event.key==='F10')){event.preventDefault();onSmart(booking)}}} aria-keyshortcuts="Shift+F10"
     className={'venue-booking booking-'+booking.type+(booking.clash?' is-clash':'')+(width<9?' is-short':'')}
     style={{left:left+'%',width:width+'%',top:8+booking.lane*ROW_HEIGHT}}>
     <span className="booking-title">{booking.clash&&<AlertTriangle size={14} aria-hidden="true"/>}{booking.event_title}</span>
@@ -25,16 +27,17 @@ function BookingBlock({booking,from,to,onOpen}:{booking:PositionedBooking;from:n
   </button>
 }
 
-export function ScheduleWorkspace({api,onOpen,refresh}:{api:AdminApi;onOpen:(id:string)=>void;refresh:number}){
+export function ScheduleWorkspace({api,onOpen,refresh,onGuardChange}:{api:AdminApi;onOpen:(id:string)=>void;refresh:number;onGuardChange:(value:{dirty:boolean;busy:boolean})=>void}){
  const [mode,setMode]=useState<'timeline'|'list'>('timeline');
  // Keep the timeline mounted while the established upcoming list is visible,
  // preserving the selected day and filters on returning from proposal detail.
  return <>
-   <div hidden={mode!=='timeline'}><VenueSchedule api={api} onOpen={onOpen} refresh={refresh} onList={()=>setMode('list')}/></div>
+   <div hidden={mode!=='timeline'}><VenueSchedule api={api} onOpen={onOpen} refresh={refresh} onGuardChange={onGuardChange} onList={()=>setMode('list')}/></div>
    {mode==='list'&&<ProposalList api={api} onOpen={onOpen} refresh={refresh} schedule scheduleAction={<button className="button button-secondary" type="button" onClick={()=>setMode('timeline')}><GanttChartSquare size={18}/> Venue timeline</button>}/>}
  </>
 }
-function VenueSchedule({api,onOpen,refresh,onList}:{api:AdminApi;onOpen:(id:string)=>void;refresh:number;onList:()=>void}){
+function VenueSchedule({api,onOpen,refresh,onList,onGuardChange}:{api:AdminApi;onOpen:(id:string)=>void;refresh:number;onList:()=>void;onGuardChange:(value:{dirty:boolean;busy:boolean})=>void}){
+ const [smart,setSmart]=useState<PositionedBooking|null>(null),[moveNotice,setMoveNotice]=useState('');
  const [requestedDate,setRequestedDate]=useState<string|undefined>(); const [data,setData]=useState<ScheduleDay|null>(null);
  const [loading,setLoading]=useState(true),[error,setError]=useState(''),[retry,setRetry]=useState(0);
  const [venue,setVenue]=useState(''),[type,setType]=useState<EventType|''>('');
@@ -61,11 +64,13 @@ function VenueSchedule({api,onOpen,refresh,onList}:{api:AdminApi;onOpen:(id:stri
  // Every hour is at least 70px wide for legibility, even on a compact screen.
  const minWidth=Math.max(660,(to-from)/60*70);
  const dateText=dateLabel(date+'T12:00:00+05:30');
- const changeDate=(value:string)=>{if(/^\d{4}-\d{2}-\d{2}$/.test(value))setRequestedDate(value)};
+ const changeDate=(value:string)=>{setMoveNotice('');if(/^\d{4}-\d{2}-\d{2}$/.test(value))setRequestedDate(value)};
+ function moved(booking:VenueBookingSnapshot){setSmart(null);setVenue('');setMoveNotice(booking.event_title+' moved to '+booking.preferred_venue+'. Event timing unchanged.');setRetry(v=>v+1)}
  return <section aria-labelledby="venue-title">
    <header className="page-heading"><div><p className="eyebrow">Approved events · Venue planning</p><h1 id="venue-title">Schedule</h1><p className="muted">See where and when events are booked, in Indian Standard Time.</p></div>
      <div className="page-actions"><button type="button" className="button button-secondary" onClick={()=>setRetry(v=>v+1)} disabled={loading}><RefreshCw size={17}/> Refresh</button><button type="button" className="button button-secondary" onClick={onList}><LayoutList size={18}/> Upcoming list</button></div>
    </header>
+   {moveNotice&&<div className="detail-banner" role="status">{moveNotice}</div>}
    <section className="venue-toolbar panel" aria-label="Schedule filters">
      <div className="venue-date-group"><label className="fields"><span>Event date (IST)</span><div className="venue-date-controls">
        <button className="button button-secondary" type="button" aria-label="Previous day" onClick={()=>changeDate(dateShift(date,-1))}><ChevronLeft size={20}/></button>
@@ -87,8 +92,8 @@ function VenueSchedule({api,onOpen,refresh,onList}:{api:AdminApi;onOpen:(id:stri
        <div className={'venue-stat'+(conflictCount?' conflicts':'')}><AlertTriangle size={19}/><div><small>Events with clashes</small><strong>{number(conflictCount)}</strong></div></div>
      </div>
      <section className="panel timeline-panel" aria-label="Venue booking timeline">
-       <div className="timeline-heading"><div><h2>{dateText}</h2><p className="muted">Click an event to review its proposal.</p></div><span className="timeline-zone"><Clock3 size={16}/> IST · {clock(from)}–{clock(to)}</span></div>
-       {conflictCount>0&&<div className="timeline-conflict" role="status"><AlertTriangle size={18}/> {conflictCount} visible event{conflictCount===1?' has':'s have'} a venue overlap. Review the highlighted bookings before making changes.</div>}
+       <div className="timeline-heading"><div><h2>{dateText}</h2><p className="muted">Click to review a proposal. Right-click a booking for smart scheduling.</p></div><span className="timeline-zone"><Clock3 size={16}/> IST · {clock(from)}–{clock(to)}</span></div>
+       {conflictCount>0&&<div className="timeline-conflict" role="status"><AlertTriangle size={18}/> {conflictCount} visible event{conflictCount===1?' has':'s have'} a venue overlap. Right-click a highlighted booking to find another available room.</div>}
        {displayed.length===0?<div className="empty-state"><CalendarDays size={30}/><strong>{rows.length?'No matching bookings':'No venues or approved bookings yet'}</strong><p className="muted">{rows.length?'Change the venue or event type filter.':'Approved events appear here automatically. The schedule is connected to the live proposal service.'}</p></div>:
        <><p className="venue-scroll-hint">Swipe or scroll horizontally to see later times.</p><div className="venue-scroll" role="region" aria-label="Scrollable venue timeline" tabIndex={0}>
          <div className="venue-grid" style={{'--timeline-width':minWidth+'px'} as React.CSSProperties}>
@@ -101,7 +106,7 @@ function VenueSchedule({api,onOpen,refresh,onList}:{api:AdminApi;onOpen:(id:stri
                   const end=Math.min(to,(Date.parse(window.end_at)-dayStart(date))/60000);
                   return end>start?<span key={window.start_at} className="venue-available-range" title={'Configured availability '+timeLabel(window.start_at)+'–'+timeLabel(window.end_at)+' IST'} style={{left:(start-from)/(to-from)*100+'%',width:(end-start)/(to-from)*100+'%'}}/>:null;
                 })}
-                {row.bookings.length===0?<span className="venue-empty-track">{inventory.has(row.key)?inventory.get(row.key)!.availability.length?'No approved booking':'No availability configured':'No approved booking · availability unknown'}</span>:row.bookings.map(booking=><BookingBlock key={booking.id} booking={booking} from={from} to={to} onOpen={onOpen}/>)}
+                {row.bookings.length===0?<span className="venue-empty-track">{inventory.has(row.key)?inventory.get(row.key)!.availability.length?'No approved booking':'No availability configured':'No approved booking · availability unknown'}</span>:row.bookings.map(booking=><BookingBlock key={booking.id} booking={booking} from={from} to={to} onOpen={onOpen} onSmart={setSmart}/>)}
              </div>
            </div>)}
          </div>
@@ -110,14 +115,15 @@ function VenueSchedule({api,onOpen,refresh,onList}:{api:AdminApi;onOpen:(id:stri
        <p className="venue-note">Event blocks show expected participants; registered venue rows show configured seating capacity. Green tracks indicate configured availability, not a guarantee of a free slot. Unregistered rooms have unknown availability.</p>
      </section>
      {visible.length>0&&<section className="panel venue-agenda"><h2>Bookings in this view</h2><p className="muted">Full event names, exact dates and capacity are always readable here.</p>
-        {visible.sort((a,b)=>a.start-b.start||a.event_title.localeCompare(b.event_title)).map(event=><button type="button" key={event.id} className="venue-agenda-row" onClick={()=>onOpen(event.id)}>
+        {visible.sort((a,b)=>a.start-b.start||a.event_title.localeCompare(b.event_title)).map(event=><div className="venue-agenda-item" key={event.id}><button type="button" className="venue-agenda-row" onClick={()=>onOpen(event.id)}>
            <span><strong>{event.event_title}</strong><small>{event.cc_name} · {event.preferred_venue||'Unassigned venue'}</small></span>
            <span><strong>{timeLabel(event.start_at)}–{timeLabel(event.end_at)} IST</strong><small>{dateLabel(event.start_at)}{dateLabel(event.end_at)!==dateLabel(event.start_at)?' – '+dateLabel(event.end_at):''}</small></span>
            <span className="agenda-cap"><UsersRound size={16}/> {number(event.expected_capacity)}<small>expected</small></span>
            {event.clash?<span className="agenda-conflict"><AlertTriangle size={15}/> Conflict</span>:<span className="agenda-clear" aria-hidden="true"/>}
            <ArrowUpRight size={17} aria-hidden="true"/>
-        </button>)}
+        </button><button type="button" className="button button-secondary venue-smart-button" aria-label={'Smart scheduling for '+event.event_title} aria-haspopup="dialog" onClick={()=>setSmart(event)}><CalendarSearch size={17}/> Smart scheduling</button></div>)}
      </section>}
    </>}
+   {smart&&<QuickVenueChange api={api} booking={smart} onClose={()=>setSmart(null)} onMoved={moved} onOpen={()=>{const id=smart.id;setSmart(null);onOpen(id)}} onGuardChange={onGuardChange}/>}
  </section>
 }
