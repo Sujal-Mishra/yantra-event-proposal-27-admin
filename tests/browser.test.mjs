@@ -114,3 +114,33 @@ test('admin portal against isolated synthetic API: gate, totals, filters, confli
   assert.deepEqual(errors,[]);
  } finally {await context?.close();await browser.close()}
 });
+
+test('Super Admin UI alone can grant and revoke access against isolated fixtures',{skip:!driver||!executablePath,timeout:60000},async()=>{
+ const {chromium}=await import(pathToFileURL(driver).href);
+ const browser=await chromium.launch({headless:true,executablePath,args:['--disable-extensions','--no-first-run','--no-sandbox']});
+ try{
+   const page=await browser.newPage({viewport:{width:1280,height:900}}),errors=[];
+   page.on('pageerror',err=>errors.push(err.message));
+   await page.goto(base+'/tests/preview.html#/access');
+   await page.getByRole('heading',{name:'Overview',exact:true}).waitFor();
+   assert.equal(await page.getByRole('button',{name:'Admin access',exact:true}).count(),0);
+   await page.goto(base+'/tests/preview.html?role=super#/access');
+   await page.getByRole('heading',{name:'Admin access',exact:true}).waitFor();
+   await page.getByText('Super Admin · Protected',{exact:false}).waitFor();
+   await page.getByLabel('Institutional email').fill('new-admin@vit.ac.in');
+   await page.getByRole('button',{name:'Grant admin access'}).click();
+   await page.getByText('Admin access granted.',{exact:true}).waitFor();
+   await page.getByText('Granted: new-admin@vit.ac.in',{exact:true}).waitFor();
+   page.once('dialog',d=>d.dismiss());
+   await page.getByRole('button',{name:'Revoke',exact:true}).click();
+   assert.equal(await page.getByRole('button',{name:'Restore',exact:true}).count(),0);
+   page.once('dialog',d=>d.accept());
+   await page.getByRole('button',{name:'Revoke',exact:true}).click();
+   await page.getByText('Admin access revoked.',{exact:true}).waitFor();
+   await page.getByRole('button',{name:'Restore',exact:true}).waitFor();
+   await page.getByText('Revoked: new-admin@vit.ac.in',{exact:true}).waitFor();
+   await page.setViewportSize({width:390,height:844});
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));
+   assert.deepEqual(errors,[]);
+ }finally{await browser.close()}
+});

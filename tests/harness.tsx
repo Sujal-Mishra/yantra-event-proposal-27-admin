@@ -2,12 +2,14 @@
 import {createRoot} from 'react-dom/client';
 import {App} from '../src/App';
 import {createApi} from '../src/api';
-import type {AuthPort,Audit,EventType,Proposal,Status} from '../src/contracts';
+import type {AccessEvent,AccessGrant,AuthPort,Audit,EventType,Proposal,Status} from '../src/contracts';
 import '../src/styles.css';
 import '../src/faculty.css';
 const search=new URLSearchParams(window.location.search);
 let active=search.get('session')!=='none';
 const permitted=search.get('role')!=='denied';
+const superAdmin=search.get('role')==='super';
+const grants:AccessGrant[]=[];const accessHistory:AccessEvent[]=[];
 const identity={name:'Demo Organizer',email:'organizer@example.invalid'};
 const auth:AuthPort={session:async()=>active?identity:null,signIn:async()=>{active=true},signOut:async()=>{active=false},token:async()=>{if(!active)throw new Error('No fixture session');return 'synthetic-token'}};
 const titles=['Neural Buildathon','Robotics Arena','Signal & Circuit','Design Systems Lab','Cloud Quest','The Algorithm Sprint','Data Stories','Build for Good','Secure by Design','Mars Mission Lab','Open Source Evening','Product Design Studio','Hardware Hack','Code Relay','Future of AI','Systems Thinking','Web Performance Lab','Logic & Language'];
@@ -34,8 +36,19 @@ const fixtureFetch:typeof fetch=async(input,init)=>{
  const token=new Headers(init?.headers).get('Authorization');
  if(init?.signal?.aborted)throw new DOMException('Aborted','AbortError');
  if(!active||token!=='Bearer synthetic-token')return failure(401,'UNAUTHORIZED','Fixture login required');
- if(p==='/api/v1/admin/status')return success({isAdmin:permitted});
+ if(p==='/api/v1/admin/status')return success({isAdmin:permitted,isSuperAdmin:superAdmin});
  if(!permitted)return failure(403,'FORBIDDEN','Admin only');
+ if(p==='/api/v1/admin/access'){
+   if(!superAdmin)return failure(403,'FORBIDDEN','Super Admin only');
+   if(init?.method==='PUT'){
+     const {email,active}=JSON.parse(String(init.body));
+     const updated={email,active,updated_at:new Date().toISOString(),updated_by:identity.email};
+     const i=grants.findIndex(g=>g.email===email);if(i>=0)grants[i]=updated;else grants.push(updated);
+     accessHistory.unshift({id:crypto.randomUUID(),actor_email:identity.email,target_email:email,action:active?'granted':'revoked',created_at:updated.updated_at});
+     return success(updated);
+   }
+   return success({superAdmins:[identity.email],grants,history:accessHistory});
+ }
  if(p==='/api/v1/admin/options')return success([...new Set(rows.map(x=>x.cc_name))].sort());
  if(p==='/api/v1/admin/all-submissions'){
   let data=[...rows];const q=url.searchParams;
