@@ -72,13 +72,6 @@ export function ProposalList({ api, onOpen, initialStatus, schedule = false, ref
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
 
-  // The dashboard's count cards can also navigate to a different initial filter.
-  // Reset only when the externally provided view/filter changes.
-  useEffect(() => {
-    setFilters(defaults(initialStatus, schedule));
-    setDraftSearch('');
-  }, [initialStatus, schedule]);
-
   useEffect(() => {
     const value = draftSearch.trim();
     const timer = window.setTimeout(() => {
@@ -130,7 +123,7 @@ export function ProposalList({ api, onOpen, initialStatus, schedule = false, ref
   const page = list?.pagination.page ?? filters.page;
   const totalPages = list?.pagination.totalPages ?? 0;
   const rowStart = list?.data.length ? (page - 1) * list.pagination.limit + 1 : 0;
-  const rowEnd = list ? Math.min(list.pagination.total, rowStart + list.data.length - 1) : 0;
+  const rowEnd = list?.data.length ? Math.min(list.pagination.total, rowStart + list.data.length - 1) : 0;
 
   return (
     <section aria-labelledby="proposal-list-title">
@@ -148,14 +141,14 @@ export function ProposalList({ api, onOpen, initialStatus, schedule = false, ref
       <section className="panel" aria-label={schedule ? 'Upcoming approved events' : 'Proposal list'}>
         <div className="filters">
           <form onSubmit={event => { event.preventDefault(); change('search', draftSearch.trim()); }}>
-            <div className="filter-row">
-              <label className="search-field">
-                <span className="visually-hidden">Search proposals</span>
-                <Search size={18} aria-hidden="true" />
-                <input
+            <div className="filter-row primary-filters">
+              <label className="search-field fields">
+                <span>Search proposals</span>
+                <div className="search-input"><Search size={18} aria-hidden="true" />
+                <input aria-label="Search proposals"
                   type="search" value={draftSearch} onChange={event => setDraftSearch(event.target.value)}
-                  placeholder="Search event or club..." maxLength={200}
-                />
+                  placeholder="Event name or club" maxLength={200}
+                /></div>
               </label>
               {!schedule && <label className="fields">
                 <span>Status</span>
@@ -164,6 +157,11 @@ export function ProposalList({ api, onOpen, initialStatus, schedule = false, ref
                   {Object.entries(statusLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
                 </select>
               </label>}
+              <button type="button" className="button button-secondary" onClick={clearFilters} disabled={!hasFilters}>Clear filters</button>
+            </div>
+            <details className="advanced-filters">
+              <summary>More filters {((filters.type||filters.club||filters.fromDate||filters.sort!==(schedule?'date:asc':'date:desc')))&&<span className="filter-active">Active</span>}</summary>
+              <div className="filter-row">
               <label className="fields">
                 <span>Event type</span>
                 <select aria-label="Filter by event type" value={filters.type} onChange={event => change('type', event.target.value as EventType | '')}>
@@ -189,8 +187,8 @@ export function ProposalList({ api, onOpen, initialStatus, schedule = false, ref
                   {sortOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                 </select>
               </label>
-              <button type="button" className="button button-ghost" onClick={clearFilters} disabled={!hasFilters}>Clear filters</button>
-            </div>
+              </div>
+            </details>
           </form>
           {!!filters.search && <p className="muted">Search matches are ranked by relevance.</p>}
           {clubError && <div className="error-state" role="status">
@@ -206,7 +204,7 @@ export function ProposalList({ api, onOpen, initialStatus, schedule = false, ref
           <button type="button" className="button button-secondary" onClick={() => setRetry(value => value + 1)}>Try again</button>
         </div>}
         {list && <>
-          <div className="panel-header table-count">
+          <div className="panel-header table-count" aria-live="polite">
             <h2>{list.pagination.total.toLocaleString('en-IN')} {schedule ? (list.pagination.total === 1 ? 'event' : 'events') : (list.pagination.total === 1 ? 'proposal' : 'proposals')}</h2>
             <span className="muted">Showing {rowStart}-{Math.max(0, rowEnd)} of {list.pagination.total.toLocaleString('en-IN')}</span>
           </div>
@@ -236,11 +234,11 @@ export function ProposalList({ api, onOpen, initialStatus, schedule = false, ref
                       <span className="table-subtitle">{proposal.cc_name}</span>
                       <span className="table-subtitle">{typeLabels[proposal.type]}</span>
                     </td>
-                    <td><EventTime proposal={proposal} /></td>
-                    <td>{proposal.preferred_venue || 'Not specified'}</td>
-                    <td className="cell-number">{proposal.expected_capacity.toLocaleString('en-IN')}</td>
-                    {!schedule && <td><StatusBadge status={proposal.status} /></td>}
-                    <td className="table-action"><button type="button" className="button button-ghost" onClick={() => onOpen(proposal.id)} aria-label={'Open ' + proposal.event_title}>Open <ArrowUpRight size={15} aria-hidden="true" /></button></td>
+                    <td data-label="Date & time"><EventTime proposal={proposal} /></td>
+                    <td data-label="Venue">{proposal.preferred_venue || 'Not specified'}</td>
+                    <td data-label="Capacity" className="cell-number">{proposal.expected_capacity.toLocaleString('en-IN')}</td>
+                    {!schedule && <td data-label="Status"><StatusBadge status={proposal.status} /></td>}
+                    <td className="table-action" data-label="Action"><button type="button" className="button button-ghost" onClick={() => onOpen(proposal.id)} aria-label={'Open ' + proposal.event_title}>Review <ArrowUpRight size={15} aria-hidden="true" /></button></td>
                   </tr>)}
                 </tbody>
               </table>

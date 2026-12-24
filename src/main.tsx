@@ -4,6 +4,7 @@ import {App,ConfigurationError} from './App';
 import {createInstitutionalAuth} from './auth';
 import {createApi} from './api';
 import './styles.css';
+import './faculty.css';
 const root=createRoot(document.getElementById('root')!);
 try {
  const authUrl=import.meta.env.VITE_NEON_AUTH_URL,apiUrl=import.meta.env.VITE_API_URL;

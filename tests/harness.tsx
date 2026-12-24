@@ -4,6 +4,7 @@ import {App} from '../src/App';
 import {createApi} from '../src/api';
 import type {AuthPort,Audit,EventType,Proposal,Status} from '../src/contracts';
 import '../src/styles.css';
+import '../src/faculty.css';
 const search=new URLSearchParams(window.location.search);
 let active=search.get('session')!=='none';
 const permitted=search.get('role')!=='denied';
