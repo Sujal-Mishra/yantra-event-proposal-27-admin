@@ -18,6 +18,7 @@ test('production output excludes the synthetic preview and fixture credentials',
   assert.equal(code.includes('Fixture Alternative Hall'),false);
   assert.equal(code.includes('Fixture Workshop Room'),false);
   assert.equal(code.includes('Fixture Directory Room'),false);
+  assert.equal(code.includes('Fixture Same-time Hall'),false);
  }
  const outputs=await readdir(path.join(root,'dist'));
  assert.equal(outputs.includes('tests'),false);
@@ -193,5 +194,35 @@ test('venue planner renders eight bookings, exact capacity, clashes, date and fi
    await page.getByRole('button',{name:'Venue timeline'}).click();
    await page.locator('.venue-booking').first().waitFor();
    assert.deepEqual(errors,[]);
+ }finally{await browser.close()}
+});
+
+test('right-click smart scheduling on a conflicting Gantt booking moves only its venue',{skip:!driver||!executablePath,timeout:60000},async()=>{
+ const {chromium}=await import(pathToFileURL(driver).href);
+ const browser=await chromium.launch({headless:true,executablePath,args:['--disable-extensions','--no-first-run','--no-sandbox']});
+ try{
+  const page=await browser.newPage({viewport:{width:1440,height:900}}),errors=[];
+  page.on('pageerror',err=>errors.push(err.message));
+  await page.goto(base+'/tests/preview.html?timeline=demo&quickVenue=1#/schedule');
+  const cloud=page.getByRole('button',{name:/Open Cloud Quest/});
+  await cloud.waitFor();
+  assert.equal(await page.locator('.venue-booking.is-clash').count(),2);
+  await cloud.click({button:'right'});
+  const dialog=page.getByRole('dialog',{name:'Change venue'});
+  await dialog.waitFor();
+  await dialog.getByText('Fixture Same-time Hall',{exact:true}).waitFor();
+  assert.equal(await dialog.getByRole('button',{name:'Confirm venue change'}).isDisabled(),true);
+  await dialog.getByRole('radio').check();
+  assert.equal(await page.locator('.venue-booking.is-clash').count(),2,'selecting a room must not apply it');
+  await dialog.getByRole('button',{name:'Confirm venue change'}).click();
+  await page.getByText('Cloud Quest moved to Fixture Same-time Hall. Event timing unchanged.',{exact:true}).waitFor();
+  await page.waitForFunction(()=>document.querySelectorAll('.venue-booking.is-clash').length===0&&document.querySelectorAll('.venue-booking').length===8);
+  const movedRow=page.locator('.venue-grid-row').filter({has:page.getByText('Fixture Same-time Hall',{exact:true})});
+  assert.equal(await movedRow.getByRole('button',{name:/Open Cloud Quest.*11:00.*14:00/}).count(),1);
+  await page.setViewportSize({width:390,height:844});
+  await page.getByRole('button',{name:'Smart scheduling for Cloud Quest'}).click();
+  await dialog.getByText('No conflict-free venue at the existing time.',{exact:true}).waitFor();
+  await dialog.getByRole('button',{name:'Cancel'}).click();
+  assert.deepEqual(errors,[]);
  }finally{await browser.close()}
 });

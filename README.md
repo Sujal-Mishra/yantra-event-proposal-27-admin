@@ -64,3 +64,5 @@ The **Venues** workspace connects to the authenticated venue registry API. Recor
 In a proposal's Logistics panel, **Find available slots** searches 1, 3 or 7 days for rooms that fit expected attendance and the existing event duration. Suggested logistics are drafts only; saving and approval trigger fresh transactional backend validation. Venue edits use the record's latest revision to detect competing changes. No fabricated inventory or fallback mock data is included in the production bundle.
 
 Deploy the additive backend migration and new API first, then the frontend. Browser tests in `tests/preview.html` are isolated fixture-only checks.
+
+Right-click an approved bar in Schedule (or press Shift+F10 on the focused bar) to open same-time venue alternatives. The Smart scheduling button in the agenda provides the same action on touch devices. Compare capacity, building and equipment and explicitly confirm a different venue. The dedicated venue-change API never modifies event timing or attendance and rejects stale or newly unavailable assignments. The chart refreshes after a successful move.

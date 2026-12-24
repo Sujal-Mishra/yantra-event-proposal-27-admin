@@ -39,6 +39,27 @@ const rows:Proposal[]=titles.map((title,index)=>{
  expected_capacity:60+(index%6)*40,preferred_venue:index<2?'SJT 101':`Hall ${2+index%8}`,start_at:iso(day,start),end_at:iso(day,start+3),duration_minutes:180,is_overnight:false,expected_sponsorship:index%3*5000,expected_prize_money:type==='hackathon'?10000:null,poc_name:'Sample Coordinator',poc_registration_number:'DEMO0000',poc_contact:'0000000000',eligibility_first_year:true,eligibility_second_year:true,eligibility_third_year:index%2===0,eligibility_fourth_year:false,
  details:type==='tech_talk'?{speaker_name:'Sample Speaker'}:type==='workshop'?{workshop_outcome:'Learn a practical technique',workshop_type:'Hands-on'}:{competition_structure:'Two rounds',competition_rules:'Submit a working project',judgement_criteria:'Innovation and usability',faqs:'Bring a laptop',team_size:'2–4 members'}};
 });
+const quickMoves=new Map<string,string>();
+const quickHall={venue_id:'20000000-0000-4000-8000-000000000090',venue_name:'Fixture Same-time Hall',building:'Fixture alternative building',capacity:150,equipment:['Projector','Sound system']};
+function scheduledFixture(){
+  const approved=rows.filter(row=>row.status==='approved');
+  const fixture=search.get('timeline')==='demo'?[
+    {id:rows[1].id,event_title:'Robotics Arena',cc_name:'Digital Design Society',type:'tech_competition',preferred_venue:'SJT 101',start_at:iso(15,9),end_at:iso(15,12),expected_capacity:100},
+    {id:rows[4].id,event_title:'Cloud Quest',cc_name:'Cyber Guild',type:'hackathon',preferred_venue:'SJT 101',start_at:iso(15,11),end_at:iso(15,14),expected_capacity:120},
+    {id:rows[7].id,event_title:'Build for Good',cc_name:'Digital Design Society',type:'tech_talk',preferred_venue:'SJT 101',start_at:iso(15,14),end_at:iso(15,16),expected_capacity:80},
+    {id:rows[10].id,event_title:'Open Source Evening',cc_name:'Cyber Guild',type:'workshop',preferred_venue:'Anna Auditorium',start_at:iso(15,10),end_at:iso(15,13),expected_capacity:230},
+    {id:rows[13].id,event_title:'Code Relay',cc_name:'Digital Design Society',type:'tech_competition',preferred_venue:'Anna Auditorium',start_at:iso(15,15),end_at:iso(15,18),expected_capacity:180},
+    {id:rows[16].id,event_title:'Web Performance Lab',cc_name:'Cyber Guild',type:'hackathon',preferred_venue:'Demo Hall 12',start_at:iso(15,8),end_at:iso(15,11),expected_capacity:60},
+    {id:rows[0].id,event_title:'Neural Buildathon',cc_name:'Robotics & Systems',type:'hackathon',preferred_venue:'Demo Hall 12',start_at:iso(15,12),end_at:iso(15,17),expected_capacity:160},
+    {id:rows[3].id,event_title:'Design Systems Lab',cc_name:'Data Lab',type:'workshop',preferred_venue:'PRP 203',start_at:iso(15,9),end_at:iso(15,15),expected_capacity:90},
+  ]:approved;
+  return fixture.map(row=>({...row,preferred_venue:quickMoves.get(row.id)??row.preferred_venue}));
+}
+if(search.get('quickVenue')==='1'){
+ const timestamp='2026-12-24T00:00:00.000Z';
+ venueRecords.set(quickHall.venue_id,{id:quickHall.venue_id,name:quickHall.venue_name,building:quickHall.building,capacity:quickHall.capacity,equipment:quickHall.equipment,active:true,created_at:timestamp,updated_at:timestamp,availability:[]});
+ venueWindows.set(venueKey(quickHall.venue_id,'2027-02-15'),[{id:'20000000-0000-4000-8000-000000000091',start_at:iso(15,8),end_at:iso(15,20)}]);
+}
 const audits:Record<string,Audit[]>={};
 const success=(data:unknown,status=200)=>Response.json({success:true,data},{status});
 const failure=(status:number,code:string,message:string,data?:unknown)=>Response.json({success:false,code,message,data},{status});
@@ -84,6 +105,21 @@ const fixtureFetch:typeof fetch=async(input,init)=>{
   venueRecords.set(id,saved);
   return success(saved);
  }
+ const quickMatch=p.match(/^\/api\/v1\/admin\/proposal\/([^/]+)\/(venue-options|venue)$/);
+ if(quickMatch&&search.get('quickVenue')==='1'){
+  const booking=scheduledFixture().find(row=>row.id===quickMatch[1]);
+  if(!booking)return failure(404,'NOT_FOUND','Fixture booking not found');
+  const snapshot={id:booking.id,event_title:booking.event_title,preferred_venue:booking.preferred_venue,start_at:booking.start_at,end_at:booking.end_at,expected_capacity:booking.expected_capacity};
+  if(quickMatch[2]==='venue-options')return success({booking:snapshot,options:snapshot.preferred_venue===quickHall.venue_name?[]:[{...quickHall,spare_capacity:quickHall.capacity-snapshot.expected_capacity}]});
+  if(init?.method==='PUT'){
+   const body=JSON.parse(String(init.body));
+   if(body.venue_id!==quickHall.venue_id||body.expected.preferred_venue!==snapshot.preferred_venue||
+      body.expected.start_at!==snapshot.start_at||body.expected.end_at!==snapshot.end_at||body.expected.expected_capacity!==snapshot.expected_capacity)
+      return failure(409,'BOOKING_STALE','Fixture booking changed.');
+   quickMoves.set(snapshot.id,quickHall.venue_name);
+   return success({...snapshot,preferred_venue:quickHall.venue_name});
+  }
+ }
  const suggestionMatch=p.match(/^\/api\/v1\/admin\/proposal\/([^/]+)\/suggestions$/);
  if(suggestionMatch&&init?.method==='GET'){
   const row=rows.find(x=>x.id===decodeURIComponent(suggestionMatch[1]));
@@ -101,17 +137,7 @@ const fixtureFetch:typeof fetch=async(input,init)=>{
  if(p==='/api/v1/admin/schedule'){
   const date=url.searchParams.get('date')||'2027-02-15';
   const from=Date.parse(date+'T00:00:00+05:30'),to=from+86400000;
-  const approved=rows.filter(row=>row.status==='approved');
-  const fixture=search.get('timeline')==='demo'?[
-    {id:rows[1].id,event_title:'Robotics Arena',cc_name:'Digital Design Society',type:'tech_competition',preferred_venue:'SJT 101',start_at:iso(15,9),end_at:iso(15,12),expected_capacity:100},
-    {id:rows[4].id,event_title:'Cloud Quest',cc_name:'Cyber Guild',type:'hackathon',preferred_venue:'SJT 101',start_at:iso(15,11),end_at:iso(15,14),expected_capacity:120},
-    {id:rows[7].id,event_title:'Build for Good',cc_name:'Digital Design Society',type:'tech_talk',preferred_venue:'SJT 101',start_at:iso(15,14),end_at:iso(15,16),expected_capacity:80},
-    {id:rows[10].id,event_title:'Open Source Evening',cc_name:'Cyber Guild',type:'workshop',preferred_venue:'Anna Auditorium',start_at:iso(15,10),end_at:iso(15,13),expected_capacity:230},
-    {id:rows[13].id,event_title:'Code Relay',cc_name:'Digital Design Society',type:'tech_competition',preferred_venue:'Anna Auditorium',start_at:iso(15,15),end_at:iso(15,18),expected_capacity:180},
-    {id:rows[16].id,event_title:'Web Performance Lab',cc_name:'Cyber Guild',type:'hackathon',preferred_venue:'Demo Hall 12',start_at:iso(15,8),end_at:iso(15,11),expected_capacity:60},
-    {id:rows[0].id,event_title:'Neural Buildathon',cc_name:'Robotics & Systems',type:'hackathon',preferred_venue:'Demo Hall 12',start_at:iso(15,12),end_at:iso(15,17),expected_capacity:160},
-    {id:rows[3].id,event_title:'Design Systems Lab',cc_name:'Data Lab',type:'workshop',preferred_venue:'PRP 203',start_at:iso(15,9),end_at:iso(15,15),expected_capacity:90},
-  ]:approved;
+  const fixture=scheduledFixture();
   const events=fixture.filter(row=>Date.parse(row.start_at)<to&&Date.parse(row.end_at)>from).map(row=>({id:row.id,event_title:row.event_title,cc_name:row.cc_name,type:row.type,preferred_venue:row.preferred_venue,start_at:row.start_at,end_at:row.end_at,expected_capacity:row.expected_capacity}));
   const inventory=[...venueRecords.values()].filter(v=>v.active).map(({id,name,building,capacity})=>({id,name,building,capacity,availability:venueWindows.get(venueKey(id,date))||[]}));
   return success({date,events,inventory,venues:[...new Set([...fixture.map(row=>row.preferred_venue),...inventory.map(row=>row.name)])]});
