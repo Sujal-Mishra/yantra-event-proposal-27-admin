@@ -14,6 +14,14 @@ const grants:AccessGrant[]=[];const accessHistory:AccessEvent[]=[];
 const venueRecords=new Map<string,VenueRecord>();
 const venueWindows=new Map<string,VenueRecord['availability']>();
 const venueKey=(id:string,date:string)=>id+':'+date;
+if(search.get('venueDirectory')==='demo'){
+ for(let i=1;i<=6;i++){
+  const id='20000000-0000-4000-8000-'+String(i).padStart(12,'0');
+  const timestamp='2026-12-24T00:00:00.000Z';
+  venueRecords.set(id,{id,name:'Fixture Directory Room '+i,building:'Fixture building',capacity:100+i*10,equipment:['Projector'],active:true,created_at:timestamp,updated_at:timestamp,availability:[]});
+ }
+}
+
 
 const identity={name:'Demo Organizer',email:'organizer@example.invalid'};
 const auth:AuthPort={session:async()=>active?identity:null,signIn:async()=>{active=true},signOut:async()=>{active=false},token:async()=>{if(!active)throw new Error('No fixture session');return 'synthetic-token'}};

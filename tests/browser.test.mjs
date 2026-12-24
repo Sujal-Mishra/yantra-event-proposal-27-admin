@@ -17,6 +17,7 @@ test('production output excludes the synthetic preview and fixture credentials',
   assert.equal(code.includes('organizer@example.invalid'),false);
   assert.equal(code.includes('Fixture Alternative Hall'),false);
   assert.equal(code.includes('Fixture Workshop Room'),false);
+  assert.equal(code.includes('Fixture Directory Room'),false);
  }
  const outputs=await readdir(path.join(root,'dist'));
  assert.equal(outputs.includes('tests'),false);

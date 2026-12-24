@@ -31,3 +31,9 @@
   .registry-filters,.registry-form-grid,.registry-window { grid-template-columns:1fr; }
   .registry-window>button { justify-self:start; }
 }
+
+/* Keep the active editing workspace above the inventory. The sticky header
+   must not obscure the heading when opening it from a card further down. */
+.registry-edit { scroll-margin-top: 86px; border-color: var(--accent); }
+.registry-editor-feedback { margin-bottom: 14px; }
+.registry-editor-date { max-width: 280px; margin: 12px 0; }

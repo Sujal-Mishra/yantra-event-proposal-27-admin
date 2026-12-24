@@ -53,3 +53,31 @@ test('venue registry: isolated creation, capacity, dated opening hours and mobil
   assert.deepEqual(errors,[]);
  }finally{await context.close();await browser.close()}
 });
+
+test('Manage venue immediately reveals and focuses the editor from a six-card directory',{skip:!driver||!executablePath,timeout:60000},async()=>{
+ const {chromium}=await import(pathToFileURL(driver).href);
+ const browser=await chromium.launch({headless:true,executablePath,args:['--disable-extensions','--no-first-run','--no-sandbox']});
+ try{
+  const page=await browser.newPage({viewport:{width:1440,height:860}}),errors=[];
+  page.on('pageerror',err=>errors.push(err.message));
+  await page.goto(base+'/tests/preview.html?venueDirectory=demo#/venues');
+  await page.getByText('6 registered · 6 active',{exact:true}).waitFor();
+  for(const [width,height,room] of [[1440,860,1],[390,844,6]]){
+   await page.setViewportSize({width,height});
+   const name='Fixture Directory Room '+room, button=page.getByRole('button',{name:'Manage '+name});
+   await button.click();
+   await page.waitForFunction(expected=>{
+    const heading=document.getElementById('registry-edit-title');
+    const rect=heading?.getBoundingClientRect();
+    const header=document.querySelector('.topbar')?.getBoundingClientRect();
+    return heading?.textContent==='Edit '+expected&&document.activeElement===heading&&rect&&rect.top>=(header?.bottom??0)&&rect.bottom<=innerHeight;
+   },name);
+   assert.equal(await button.getAttribute('aria-expanded'),'true');
+   assert.equal(await page.getByLabel('Venue name',{exact:true}).inputValue(),name);
+   await page.getByRole('button',{name:'Close',exact:true}).click();
+   await page.waitForFunction(expected=>document.activeElement?.getAttribute('aria-label')==='Manage '+expected, name);
+   assert.equal(await page.locator('#registry-editor').count(),0);
+  }
+  assert.deepEqual(errors,[]);
+ }finally{await browser.close()}
+});
