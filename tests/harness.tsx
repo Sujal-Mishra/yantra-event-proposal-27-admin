@@ -83,6 +83,26 @@ const fixtureFetch:typeof fetch=async(input,init)=>{
    }
    return success({superAdmins:[identity.email],grants,history:accessHistory});
  }
+ if(p==='/api/v1/admin/analytics'&&search.get('analytics')==='demo'){
+  const from=url.searchParams.get('from')||'2027-02-15',to=url.searchParams.get('to')||'2027-02-21';
+  const days=(Date.parse(to+'T00:00:00Z')-Date.parse(from+'T00:00:00Z'))/86400000+1;
+  const includes=from<='2027-02-15'&&to>='2027-02-15';
+  const counts=(approved=0,pending=0)=>({pending,under_consideration:0,approved,rejected:0});
+  const group=(label:string,total:number,approved:number,expected_attendance:number)=>({label,total,statuses:counts(approved,total-approved),expected_attendance});
+  return success({
+   range:{from,to,days,time_zone:'Asia/Kolkata'},summary:{total_proposals:includes?3:0,statuses:includes?counts(2,1):counts(),expected_attendance:includes?180:0,
+    registered_venues:2,configured_venues:includes?1:0,venues_without_configured_hours_with_bookings:includes?1:0,
+    available_minutes:includes?480:0,utilized_minutes:includes?240:0,outside_availability_minutes:includes?60:0,utilization_percent:includes?50:null},
+   by_club:includes?[group('Fixture Computing Club',2,1,100),group('Fixture Robotics Club',1,1,80)]:[],
+   by_category:includes?[group('Technical',2,2,180),group('Uncategorized',1,0,0)]:[],
+   by_type:includes?[group('hackathon',2,1,100),group('workshop',1,1,80)]:[],
+   by_day:Array.from({length:days},(_,i)=>{const date=new Date(Date.parse(from+'T00:00:00Z')+i*86400000).toISOString().slice(0,10);return {date,total:date==='2027-02-15'?3:0,statuses:date==='2027-02-15'?counts(2,1):counts(),expected_attendance:date==='2027-02-15'?180:0}}),
+   venues:[
+    {venue_id:'20000000-0000-4000-8000-000000000181',name:'Fixture Analytics Hall',building:'Fixture building',capacity:200,registered:true,active:true,approved_bookings:includes?1:0,expected_attendance:includes?100:0,available_minutes:includes?480:0,booked_minutes:includes?240:0,utilized_minutes:includes?240:0,outside_availability_minutes:0,overlap_excess_minutes:0,utilization_percent:includes?50:null},
+    {venue_id:'20000000-0000-4000-8000-000000000182',name:'Fixture Closed Analytics Hall',building:'Fixture building',capacity:100,registered:true,active:true,approved_bookings:includes?1:0,expected_attendance:includes?80:0,available_minutes:0,booked_minutes:includes?60:0,utilized_minutes:0,outside_availability_minutes:includes?60:0,overlap_excess_minutes:0,utilization_percent:null}
+   ]
+  });
+ }
  if(p==='/api/v1/admin/venues'){
   const date=url.searchParams.get('date')||'2027-02-15';
   return success({date,venues:[...venueRecords.values()].map(v=>({...v,availability:venueWindows.get(venueKey(v.id,date))||[]}))});

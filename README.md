@@ -66,3 +66,7 @@ In a proposal's Logistics panel, **Find available slots** searches 1, 3 or 7 day
 Deploy the additive backend migration and new API first, then the frontend. Browser tests in `tests/preview.html` are isolated fixture-only checks.
 
 Right-click an approved bar in Schedule (or press Shift+F10 on the focused bar) to open same-time venue alternatives. The Smart scheduling button in the agenda provides the same action on touch devices. Compare capacity, building and equipment and explicitly confirm a different venue. The dedicated venue-change API never modifies event timing or attendance and rejects stale or newly unavailable assignments. The chart refreshes after a successful move.
+
+### Analytics
+
+The Analytics tab fetches authenticated aggregate metrics from the server. Choose 1–31 IST event dates to compare proposal status, clubs, declared categories, event types and approved expected attendance. Venue utilization measures occupied configured opening hours without double-counting overlaps, and shows unknown availability separately. Results contain no participant or coordinator records. No test fixtures are imported by production.

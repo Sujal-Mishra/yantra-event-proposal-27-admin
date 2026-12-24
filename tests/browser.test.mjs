@@ -19,6 +19,7 @@ test('production output excludes the synthetic preview and fixture credentials',
   assert.equal(code.includes('Fixture Workshop Room'),false);
   assert.equal(code.includes('Fixture Directory Room'),false);
   assert.equal(code.includes('Fixture Same-time Hall'),false);
+  assert.equal(code.includes('Fixture Analytics Hall'),false);
  }
  const outputs=await readdir(path.join(root,'dist'));
  assert.equal(outputs.includes('tests'),false);
@@ -223,6 +224,40 @@ test('right-click smart scheduling on a conflicting Gantt booking moves only its
   await page.getByRole('button',{name:'Smart scheduling for Cloud Quest'}).click();
   await dialog.getByText('No conflict-free venue at the existing time.',{exact:true}).waitFor();
   await dialog.getByRole('button',{name:'Cancel'}).click();
+  assert.deepEqual(errors,[]);
+ }finally{await browser.close()}
+});
+
+test('analytics renders server aggregates, controls date range, handles unknown utilization and mobile',{skip:!driver||!executablePath,timeout:60000},async()=>{
+ const {chromium}=await import(pathToFileURL(driver).href);
+ const browser=await chromium.launch({headless:true,executablePath,args:['--disable-extensions','--no-first-run','--no-sandbox']});
+ try{
+  const page=await browser.newPage({viewport:{width:1440,height:900}}),errors=[];
+  page.on('pageerror',err=>errors.push(err.message));
+  await page.goto(base+'/tests/preview.html?analytics=demo#/analytics');
+  await page.getByRole('heading',{name:'Analytics',exact:true}).waitFor();
+  const metrics=page.locator('.analytics-metric');
+  await metrics.first().waitFor();
+  assert.deepEqual(await metrics.locator('strong').allTextContents(),['3','2','180','50%']);
+  await page.getByRole('heading',{name:'Proposals by club / chapter'}).waitFor();
+  assert.equal(await page.getByText('Fixture Computing Club',{exact:true}).count(),1);
+  assert.equal(await page.getByText('Technical',{exact:true}).count(),1);
+  const venue=page.getByRole('row').filter({hasText:'Fixture Closed Analytics Hall'});
+  await venue.getByText('No hours configured',{exact:true}).waitFor();
+  await page.getByLabel('From (IST)').fill('2027-02-16');
+  await page.getByLabel('To (IST)').fill('2027-02-14');
+  await page.getByRole('button',{name:'Apply date range'}).click();
+  await page.getByText('Choose an inclusive range of 1–31 days.',{exact:true}).waitFor();
+  await page.getByLabel('To (IST)').fill('2027-02-16');
+  await page.getByRole('button',{name:'Apply date range'}).click();
+  await page.waitForFunction(()=>document.querySelector('.analytics-metric strong')?.textContent==='0');
+  assert.deepEqual(await metrics.locator('strong').allTextContents(),['0','0','0','—']);
+  await page.getByLabel('From (IST)').fill('2027-02-15');
+  await page.getByRole('button',{name:'7 days',exact:true}).click();
+  await page.waitForFunction(()=>document.querySelector('.analytics-metric strong')?.textContent==='3');
+  assert.equal(await page.locator('.analytics-day').count(),7);
+  await page.setViewportSize({width:390,height:844});
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'analytics stays within mobile viewport');
   assert.deepEqual(errors,[]);
  }finally{await browser.close()}
 });
