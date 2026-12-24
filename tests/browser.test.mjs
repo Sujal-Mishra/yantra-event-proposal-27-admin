@@ -89,7 +89,7 @@ test('admin portal against isolated synthetic API: gate, totals, filters, confli
   assert.ok(await page.locator('.proposal-logo').evaluate(el=>el.getBoundingClientRect().width<=80),'compact logo card');
   await page.getByRole('button',{name:'Schedule',exact:true}).click();
   await page.getByRole('heading',{name:'Schedule',exact:true}).waitFor();
-  await page.getByText('Demo Hall 12',{exact:true}).waitFor();
+  await page.getByRole('region',{name:'Scrollable venue timeline'}).getByText('Demo Hall 12',{exact:true}).waitFor();
   await page.setViewportSize({width:390,height:844});
   await page.getByRole('button',{name:'Open navigation'}).click();
   await page.getByRole('button',{name:'Overview',exact:true}).click();
@@ -140,7 +140,55 @@ test('Super Admin UI alone can grant and revoke access against isolated fixtures
    await page.getByRole('button',{name:'Restore',exact:true}).waitFor();
    await page.getByText('Revoked: new-admin@vit.ac.in',{exact:true}).waitFor();
    await page.setViewportSize({width:390,height:844});
+   await page.waitForFunction(()=>document.querySelector('.sidebar').getBoundingClientRect().right<=1);
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));
+   assert.deepEqual(errors,[]);
+ }finally{await browser.close()}
+});
+
+test('venue planner renders eight bookings, exact capacity, clashes, date and filters on desktop and mobile',{skip:!driver||!executablePath,timeout:60000},async()=>{
+ const {chromium}=await import(pathToFileURL(driver).href);
+ const browser=await chromium.launch({headless:true,executablePath,args:['--disable-extensions','--no-first-run','--no-sandbox']});
+ const output=path.join(root,'screenshots');await mkdir(output,{recursive:true});
+ try{
+   const page=await browser.newPage({viewport:{width:1440,height:1000}}),errors=[];
+   page.on('pageerror',err=>errors.push(err.message));
+   await page.goto(base+'/tests/preview.html?timeline=demo#/schedule');
+   await page.getByRole('heading',{name:'Schedule',exact:true}).waitFor();
+   await page.locator('.venue-booking').first().waitFor();
+   assert.equal(await page.locator('.venue-booking').count(),8);
+   assert.equal(await page.locator('.venue-booking.is-clash').count(),2);
+   assert.equal(await page.locator('.venue-grid-row').count(),4);
+   await page.screenshot({path:path.join(output,'venue-planner-desktop.png'),fullPage:true});
+   await page.getByLabel('Filter schedule by venue').selectOption('sjt 101');
+   assert.equal(await page.locator('.venue-booking').count(),3);
+   await page.getByLabel('Filter schedule by event type').selectOption('tech_competition');
+   assert.equal(await page.locator('.venue-booking').count(),1);
+   assert.equal(await page.locator('.venue-booking.is-clash').count(),1,'clashes remain visible when their counterpart is filtered');
+   await page.getByLabel('Filter schedule by event type').selectOption('');
+   await page.getByLabel('Filter schedule by venue').selectOption('');
+   await page.getByLabel('Time window').selectOption('custom');
+   await page.getByLabel('Window start').selectOption('840');
+   await page.getByLabel('Window end').selectOption('1080');
+   assert.equal(await page.locator('.venue-booking').count(),4);
+   await page.getByLabel('Time window').selectOption('focus');
+   await page.getByRole('button',{name:'Next day'}).click();
+   await page.waitForFunction(()=>document.querySelectorAll('.venue-booking').length===0);
+   await page.getByRole('button',{name:'Previous day'}).click();
+   await page.locator('.venue-booking').first().waitFor();
+   assert.equal(await page.locator('.venue-booking').count(),8);
+   await page.getByRole('button',{name:/Open Robotics Arena/}).click();
+   await page.getByRole('heading',{name:'Robotics Arena',exact:true}).waitFor();
+   await page.getByRole('button',{name:'Back to schedule'}).click();
+   await page.locator('.venue-booking').first().waitFor();
+   await page.setViewportSize({width:390,height:844});
+   await page.waitForFunction(()=>document.querySelector('.sidebar').getBoundingClientRect().right<=1);
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'only timeline scrolls horizontally');
+   await page.screenshot({path:path.join(output,'venue-planner-mobile.png'),fullPage:true});
+   await page.getByRole('button',{name:'Upcoming list'}).click();
+   await page.getByRole('button',{name:'Venue timeline'}).waitFor();
+   await page.getByRole('button',{name:'Venue timeline'}).click();
+   await page.locator('.venue-booking').first().waitFor();
    assert.deepEqual(errors,[]);
  }finally{await browser.close()}
 });

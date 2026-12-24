@@ -49,6 +49,23 @@ const fixtureFetch:typeof fetch=async(input,init)=>{
    }
    return success({superAdmins:[identity.email],grants,history:accessHistory});
  }
+ if(p==='/api/v1/admin/schedule'){
+  const date=url.searchParams.get('date')||'2027-02-15';
+  const from=Date.parse(date+'T00:00:00+05:30'),to=from+86400000;
+  const approved=rows.filter(row=>row.status==='approved');
+  const fixture=search.get('timeline')==='demo'?[
+    {id:rows[1].id,event_title:'Robotics Arena',cc_name:'Digital Design Society',type:'tech_competition',preferred_venue:'SJT 101',start_at:iso(15,9),end_at:iso(15,12),expected_capacity:100},
+    {id:rows[4].id,event_title:'Cloud Quest',cc_name:'Cyber Guild',type:'hackathon',preferred_venue:'SJT 101',start_at:iso(15,11),end_at:iso(15,14),expected_capacity:120},
+    {id:rows[7].id,event_title:'Build for Good',cc_name:'Digital Design Society',type:'tech_talk',preferred_venue:'SJT 101',start_at:iso(15,14),end_at:iso(15,16),expected_capacity:80},
+    {id:rows[10].id,event_title:'Open Source Evening',cc_name:'Cyber Guild',type:'workshop',preferred_venue:'Anna Auditorium',start_at:iso(15,10),end_at:iso(15,13),expected_capacity:230},
+    {id:rows[13].id,event_title:'Code Relay',cc_name:'Digital Design Society',type:'tech_competition',preferred_venue:'Anna Auditorium',start_at:iso(15,15),end_at:iso(15,18),expected_capacity:180},
+    {id:rows[16].id,event_title:'Web Performance Lab',cc_name:'Cyber Guild',type:'hackathon',preferred_venue:'Demo Hall 12',start_at:iso(15,8),end_at:iso(15,11),expected_capacity:60},
+    {id:rows[0].id,event_title:'Neural Buildathon',cc_name:'Robotics & Systems',type:'hackathon',preferred_venue:'Demo Hall 12',start_at:iso(15,12),end_at:iso(15,17),expected_capacity:160},
+    {id:rows[3].id,event_title:'Design Systems Lab',cc_name:'Data Lab',type:'workshop',preferred_venue:'PRP 203',start_at:iso(15,9),end_at:iso(15,15),expected_capacity:90},
+  ]:approved;
+  const events=fixture.filter(row=>Date.parse(row.start_at)<to&&Date.parse(row.end_at)>from).map(row=>({id:row.id,event_title:row.event_title,cc_name:row.cc_name,type:row.type,preferred_venue:row.preferred_venue,start_at:row.start_at,end_at:row.end_at,expected_capacity:row.expected_capacity}));
+  return success({date,events,venues:[...new Set(fixture.map(row=>row.preferred_venue))]});
+ }
  if(p==='/api/v1/admin/options')return success([...new Set(rows.map(x=>x.cc_name))].sort());
  if(p==='/api/v1/admin/all-submissions'){
   let data=[...rows];const q=url.searchParams;

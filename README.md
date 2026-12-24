@@ -51,3 +51,8 @@ For the browser integration check, set YANTRA_BROWSER_DRIVER to the absolute pat
 Backend contract: https://github.com/Sujal-Mishra/yantra-event-proposal-27/blob/dev/docs/API.md
 
 Production auth, API hosting, CORS/trusted origins, live administrator identity and full service-to-service staging workflow must be verified prior to deployment.
+
+### Venue planner
+The Schedule view defaults to a read-only, date-based Gantt chart in IST. It fetches the authorized `GET /api/v1/admin/schedule` projection, not mock proposal data. Venue and event-type filters, custom hour windows, click-to-review, clash markers, a compact agenda, and the existing upcoming list are available. Cross-midnight bookings are clipped to the selected date; adjacent bookings are not conflicts. Venue labels come from approved proposals, not a verified campus venue inventory, and capacities are expected participants. A hall absent from the known list must not be considered available.
+
+The fixture URL `/tests/preview.html?timeline=demo#/schedule` is an isolated developer-only view with eight sample bookings. It is excluded from the production bundle.
