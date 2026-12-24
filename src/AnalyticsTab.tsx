@@ -11,6 +11,7 @@ import './analytics.css';
 const statusOrder:Status[]=['approved','pending','under_consideration','rejected'];
 const fmt=(n:number)=>n.toLocaleString('en-IN',{maximumFractionDigits:1});
 const hours=(n:number)=>fmt(n/60)+' h';
+const proposals=(n:number)=>fmt(n)+' proposal'+(n===1?'':'s');
 const pct=(n:number|null)=>n===null?'—':fmt(n)+'%';
 const dayText=(d:string)=>dateLabel(d+'T12:00:00+05:30');
 function StatusBar({counts,total}:{counts:AnalyticsStatusCounts;total:number}){
@@ -25,9 +26,9 @@ function GroupList({rows,id,title,sub,typeLabel=false}:{rows:AnalyticsGroup[];id
     <header className="analytics-panel-heading"><div><h2 id={id}>{title}</h2><p>{sub}</p></div><span className="analytics-small-count">{fmt(rows.length)} groups</span></header>
     {!rows.length?<p className="analytics-empty">No proposals in this range.</p>:<div className="analytics-group-list">
       {show.map(row=><div key={row.label} className="analytics-group-row">
-        <div className="analytics-group-title"><strong>{typeLabel?typeLabels[row.label as EventType]??row.label:row.label}</strong><span>{fmt(row.total)} proposals</span></div>
+        <div className="analytics-group-title"><strong>{typeLabel?typeLabels[row.label as EventType]??row.label:row.label}</strong><span>{proposals(row.total)}</span></div>
         <div className="analytics-bar-track"><div className="analytics-bar-width" style={{width:row.total/max*100+'%'}}><StatusBar counts={row.statuses} total={row.total}/></div></div>
-        <small>{fmt(row.statuses.approved)} approved · {fmt(row.expected_attendance)} expected participants</small>
+        <small>{fmt(row.statuses.approved)} approved{row.statuses.pending>0?' · '+fmt(row.statuses.pending)+' pending':''}{row.statuses.under_consideration>0?' · '+fmt(row.statuses.under_consideration)+' in review':''}{row.statuses.rejected>0?' · '+fmt(row.statuses.rejected)+' rejected':''} · {fmt(row.expected_attendance)} expected participants</small>
       </div>)}
       {rows.length>8&&<button type="button" className="button button-secondary" onClick={()=>setExpanded(x=>!x)}>{expanded?'Show fewer':'Show all '+fmt(rows.length)}</button>}
     </div>}
@@ -55,7 +56,7 @@ function DailyAttendance({data}:{data:AnalyticsResult}){
   return <section className="panel analytics-panel" aria-labelledby="analytics-daily-heading">
     <header className="analytics-panel-heading"><div><h2 id="analytics-daily-heading">Daily event activity</h2><p>Approved expected participants by event start date</p></div><CalendarDays size={20}/></header>
     <div className="analytics-daily-list">{data.by_day.map(day=><div key={day.date} className="analytics-day">
-      <div><strong>{dayText(day.date)}</strong><small>{fmt(day.total)} proposals · {fmt(day.statuses.approved)} approved</small></div>
+      <div><strong>{dayText(day.date)}</strong><small>{proposals(day.total)} · {fmt(day.statuses.approved)} approved</small></div>
       <div className="analytics-day-track"><span style={{width:(day.expected_attendance/max*100)+'%'}}/></div><strong className="analytics-day-count">{fmt(day.expected_attendance)}</strong>
     </div>)}</div>
     {!data.summary.expected_attendance&&<p className="analytics-empty">No approved expected attendance in this range.</p>}
@@ -67,9 +68,10 @@ function VenueUse({data}:{data:AnalyticsResult}){
    <div className="analytics-venue-summary">
      <div><small>Active registered rooms</small><strong>{fmt(data.summary.registered_venues)}</strong></div>
      <div><small>Rooms with configured hours</small><strong>{fmt(data.summary.configured_venues)}</strong></div>
-     <div><small>Bookings outside configured hours</small><strong>{hours(data.summary.outside_availability_minutes)}</strong></div>
+     <div><small>Booked time outside configured hours</small><strong>{hours(data.summary.outside_availability_minutes)}</strong></div>
    </div>
-   {data.summary.venues_without_configured_hours_with_bookings>0&&<p className="analytics-caution">{fmt(data.summary.venues_without_configured_hours_with_bookings)} venue(s) have bookings but no configured hours. Their utilization is unknown, not 0%.</p>}
+   {data.summary.venues_without_configured_hours_with_bookings>0&&<p className="analytics-caution">{fmt(data.summary.venues_without_configured_hours_with_bookings)} {data.summary.venues_without_configured_hours_with_bookings===1?'venue has':'venues have'} bookings but no configured hours. Their utilization is unknown, not 0%.</p>}
+   {data.venues.length>0&&<p className="analytics-table-hint">Swipe horizontally to compare all venue metrics.</p>}
    {!data.venues.length?<p className="analytics-empty">No registered rooms or approved venue bookings in this range.</p>:<div className="analytics-table-wrap" tabIndex={0} role="region" aria-label="Venue utilization table">
     <table className="analytics-table"><thead><tr><th scope="col">Venue</th><th scope="col">Bookings</th><th scope="col">Booked / opening hours</th><th scope="col">Utilization</th><th scope="col">Outside hours / overlap</th></tr></thead>
     <tbody>{data.venues.map(v=><tr key={v.venue_id??v.name}><th scope="row"><strong>{v.name}</strong><small>{v.capacity===null?'Unregistered':fmt(v.capacity)+' seats'+(v.building?' · '+v.building:'')}{v.active===false?' · Archived':''}</small></th>
