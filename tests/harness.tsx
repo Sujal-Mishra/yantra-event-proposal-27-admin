@@ -3,6 +3,7 @@ import {createRoot} from 'react-dom/client';
 import {App} from '../src/App';
 import {createApi} from '../src/api';
 import type {AccessEvent,AccessGrant,AuthPort,Audit,EventType,Proposal,Status} from '../src/contracts';
+import type {VenueRecord,VenueWindowInput,VenueInput} from '../src/venueRegistry';
 import '../src/styles.css';
 import '../src/faculty.css';
 const search=new URLSearchParams(window.location.search);
@@ -10,6 +11,10 @@ let active=search.get('session')!=='none';
 const permitted=search.get('role')!=='denied';
 const superAdmin=search.get('role')==='super';
 const grants:AccessGrant[]=[];const accessHistory:AccessEvent[]=[];
+const venueRecords=new Map<string,VenueRecord>();
+const venueWindows=new Map<string,VenueRecord['availability']>();
+const venueKey=(id:string,date:string)=>id+':'+date;
+
 const identity={name:'Demo Organizer',email:'organizer@example.invalid'};
 const auth:AuthPort={session:async()=>active?identity:null,signIn:async()=>{active=true},signOut:async()=>{active=false},token:async()=>{if(!active)throw new Error('No fixture session');return 'synthetic-token'}};
 const titles=['Neural Buildathon','Robotics Arena','Signal & Circuit','Design Systems Lab','Cloud Quest','The Algorithm Sprint','Data Stories','Build for Good','Secure by Design','Mars Mission Lab','Open Source Evening','Product Design Studio','Hardware Hack','Code Relay','Future of AI','Systems Thinking','Web Performance Lab','Logic & Language'];
@@ -49,6 +54,42 @@ const fixtureFetch:typeof fetch=async(input,init)=>{
    }
    return success({superAdmins:[identity.email],grants,history:accessHistory});
  }
+ if(p==='/api/v1/admin/venues'){
+  const date=url.searchParams.get('date')||'2027-02-15';
+  return success({date,venues:[...venueRecords.values()].map(v=>({...v,availability:venueWindows.get(venueKey(v.id,date))||[]}))});
+ }
+ const registryMatch=p.match(/^\/api\/v1\/admin\/venues\/([^/]+)(?:\/(availability))?$/);
+ if(registryMatch&&init?.method==='PUT'){
+  const id=registryMatch[1],previous=venueRecords.get(id);
+  const body=JSON.parse(String(init.body));
+  if(previous&&previous.updated_at!==body.expected_updated_at)return failure(409,'VENUE_VERSION_CONFLICT','This venue has changed. Refresh and try again.');
+  const updated_at=new Date(Math.max(Date.now(),Date.parse(previous?.updated_at??'1970-01-01T00:00:00Z')+1)).toISOString();
+  if(registryMatch[2]){
+   if(!previous)return failure(404,'VENUE_NOT_FOUND','Venue not found');
+   const windows=(body.windows as VenueWindowInput[]).map(w=>({...w,id:crypto.randomUUID()}));
+   venueWindows.set(venueKey(id,body.date),windows);
+   const updated={...previous,updated_at};venueRecords.set(id,updated);
+   return success({...updated,availability:windows});
+  }
+  const {expected_updated_at,...metadata}=body as VenueInput;
+  const saved={...metadata,id,created_at:previous?.created_at||updated_at,updated_at,availability:[]};
+  venueRecords.set(id,saved);
+  return success(saved);
+ }
+ const suggestionMatch=p.match(/^\/api\/v1\/admin\/proposal\/([^/]+)\/suggestions$/);
+ if(suggestionMatch&&init?.method==='GET'){
+  const row=rows.find(x=>x.id===decodeURIComponent(suggestionMatch[1]));
+  if(!row)return failure(404,'NOT_FOUND','Proposal not found');
+  const date=url.searchParams.get('date')||'2027-02-15',days=Number(url.searchParams.get('days')||1);
+  const duration=Date.parse(row.end_at)-Date.parse(row.start_at);
+  const start_at=new Date(date+'T14:00:00+05:30').toISOString();
+  const suggestions=search.get('suggestionDate')===date?[{
+   venue_id:'10000000-0000-4000-8000-000000009999',venue_name:'Fixture Alternative Hall',building:'Fixture Building',capacity:row.expected_capacity+20,
+   start_at,end_at:new Date(Date.parse(start_at)+duration).toISOString(),shift_minutes:(Date.parse(start_at)-Date.parse(row.start_at))/60000,
+   reasons:['20 spare seats above expected attendance','Within registered availability, with no approved booking overlap']
+  }]:[];
+  return success({date,days,duration_minutes:duration/60000,suggestions});
+ }
  if(p==='/api/v1/admin/schedule'){
   const date=url.searchParams.get('date')||'2027-02-15';
   const from=Date.parse(date+'T00:00:00+05:30'),to=from+86400000;
@@ -64,7 +105,8 @@ const fixtureFetch:typeof fetch=async(input,init)=>{
     {id:rows[3].id,event_title:'Design Systems Lab',cc_name:'Data Lab',type:'workshop',preferred_venue:'PRP 203',start_at:iso(15,9),end_at:iso(15,15),expected_capacity:90},
   ]:approved;
   const events=fixture.filter(row=>Date.parse(row.start_at)<to&&Date.parse(row.end_at)>from).map(row=>({id:row.id,event_title:row.event_title,cc_name:row.cc_name,type:row.type,preferred_venue:row.preferred_venue,start_at:row.start_at,end_at:row.end_at,expected_capacity:row.expected_capacity}));
-  return success({date,events,venues:[...new Set(fixture.map(row=>row.preferred_venue))]});
+  const inventory=[...venueRecords.values()].filter(v=>v.active).map(({id,name,building,capacity})=>({id,name,building,capacity,availability:venueWindows.get(venueKey(id,date))||[]}));
+  return success({date,events,inventory,venues:[...new Set([...fixture.map(row=>row.preferred_venue),...inventory.map(row=>row.name)])]});
  }
  if(p==='/api/v1/admin/options')return success([...new Set(rows.map(x=>x.cc_name))].sort());
  if(p==='/api/v1/admin/all-submissions'){

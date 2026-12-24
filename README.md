@@ -20,7 +20,7 @@ The main entry restores a Neon session and then checks GET /api/v1/admin/status.
 - Proposals: search, status/type/club/date filters, server ordering, pages; approved schedule is separate.
 - Detail: submitted fields, contact, event-specific details, private logo and audit history. Submitted information is read-only here.
 - Review: pending, consideration, approve, reject. Rejection requires a note.
-- Logistics: venue and start/end times interpreted in Asia/Kolkata, converted to timezone-bearing ISO. Capacity is display-only because the current API does not let admins change it.
+- Logistics: venue and start/end times interpreted in Asia/Kolkata, converted to timezone-bearing ISO. Expected event attendance is display-only; administrators maintain actual room capacity separately in Venues.
 - Featured rank: supports zero, positive integer ranks, or clearing with null.
 - Venue conflicts are shown before any explicit force request. No automatic force or silent retries of destructive mutations.
 - A state transition may queue an email through the backend; this interface does not claim email delivery.
@@ -35,7 +35,7 @@ The club-side proposal editing policy is intentionally unchanged in this work. E
 - The proposal summary provides venue, start time (IST) and expected capacity at a glance. The complete VTOP registration, format, fee and contact fields and authenticated budget/event-description attachment downloads use the existing backend contract. Unsaved review, logistics and rank changes are labeled, and leaving or refreshing requires confirmation.
 - Larger text and controls, a keyboard skip link, visible focus, textual status labels and reduced-motion support improve usability without adding third-party UI dependencies.
 
-The backend contract, permissions, and venue conflict override remain unchanged. Capacity remains read-only. The synthetic preview remains separate from the production bundle.
+Existing admin permissions and explicit overlap override remain; the venue registry enforces physical capacity and availability on new assignments. Expected attendance remains read-only. The synthetic preview remains separate from the production bundle.
 
 ## Synthetic preview and testing
 
@@ -53,6 +53,14 @@ Backend contract: https://github.com/Sujal-Mishra/yantra-event-proposal-27/blob/
 Production auth, API hosting, CORS/trusted origins, live administrator identity and full service-to-service staging workflow must be verified prior to deployment.
 
 ### Venue planner
-The Schedule view defaults to a read-only, date-based Gantt chart in IST. It fetches the authorized `GET /api/v1/admin/schedule` projection, not mock proposal data. Venue and event-type filters, custom hour windows, click-to-review, clash markers, a compact agenda, and the existing upcoming list are available. Cross-midnight bookings are clipped to the selected date; adjacent bookings are not conflicts. Venue labels come from approved proposals, not a verified campus venue inventory, and capacities are expected participants. A hall absent from the known list must not be considered available.
+The Schedule view defaults to a read-only, date-based Gantt chart in IST. It fetches the authorized `GET /api/v1/admin/schedule` projection, not mock proposal data. Venue and event-type filters, custom hour windows, click-to-review, clash markers, a compact agenda, and the existing upcoming list are available. Cross-midnight bookings are clipped to the selected date; adjacent bookings are not conflicts. Venue labels combine registered inventory and approved legacy proposals. Event blocks show expected participants; inventory rows show configured seating capacity. A hall without configured availability must not be considered available.
 
 The fixture URL `/tests/preview.html?timeline=demo#/schedule` is an isolated developer-only view with eight sample bookings. It is excluded from the production bundle.
+
+### Venue registry and smart scheduling
+
+The **Venues** workspace connects to the authenticated venue registry API. Record a real hall name, building, seating capacity, equipment and dated IST availability. Existing approved bookings remain visible even if their venue is unregistered. The Schedule includes active registered rooms with no bookings; green track segments show explicitly configured availability, not a promise that a slot is free.
+
+In a proposal's Logistics panel, **Find available slots** searches 1, 3 or 7 days for rooms that fit expected attendance and the existing event duration. Suggested logistics are drafts only; saving and approval trigger fresh transactional backend validation. Venue edits use the record's latest revision to detect competing changes. No fabricated inventory or fallback mock data is included in the production bundle.
+
+Deploy the additive backend migration and new API first, then the frontend. Browser tests in `tests/preview.html` are isolated fixture-only checks.
