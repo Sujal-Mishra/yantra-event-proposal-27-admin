@@ -11,6 +11,7 @@ interface ProposalListProps {
   initialStatus?: Status;
   schedule?: boolean;
   refresh: number;
+  scheduleAction?: React.ReactNode;
 }
 type Sort = 'date:desc' | 'date:asc' | 'capacity:desc' | 'capacity:asc' | 'name:asc' | 'name:desc';
 interface Filters {
@@ -62,7 +63,7 @@ function EventTime({ proposal }: { proposal: Proposal }) {
   </div>;
 }
 
-export function ProposalList({ api, onOpen, initialStatus, schedule = false, refresh }: ProposalListProps) {
+export function ProposalList({ api, onOpen, initialStatus, schedule = false, refresh, scheduleAction }: ProposalListProps) {
   const [filters, setFilters] = useState<Filters>(() => defaults(initialStatus, schedule));
   const [draftSearch, setDraftSearch] = useState('');
   const [clubs, setClubs] = useState<string[]>([]);
@@ -133,7 +134,7 @@ export function ProposalList({ api, onOpen, initialStatus, schedule = false, ref
           <h1 id="proposal-list-title">{schedule ? 'Schedule' : 'Proposals'}</h1>
           <p className="muted">{schedule ? 'Upcoming approved events and their venues, in IST.' : 'Search and review club and chapter event submissions.'}</p>
         </div>
-        <div className="page-actions">
+        <div className="page-actions">{scheduleAction}
           <button type="button" className="button button-secondary" onClick={() => setRetry(value => value + 1)} disabled={!list && !error}><RefreshCcw size={17} aria-hidden="true" /> Refresh</button>
         </div>
       </header>

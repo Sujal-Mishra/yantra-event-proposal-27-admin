@@ -1,3 +1,4 @@
+import type {ScheduleDay} from './venueSchedule';
 import type {AccessOverview,AdminApi,AuthPort,Audit,Conflict,List,ListParams,Proposal,StatusUpdate,LogisticsUpdate,ProposalDocument} from './contracts';
 export class ApiError extends Error {
   constructor(readonly status:number,readonly code:string,message:string,readonly details?:unknown){super(message);this.name='ApiError'}
@@ -46,6 +47,7 @@ export function createApi(rawOrigin:string,auth:AuthPort,sessionLost:()=>void,fe
     return result.data as T;
   }
   return {
+    scheduleDay:(date,signal)=>json<ScheduleDay>('/admin/schedule'+(date?'?date='+encodeURIComponent(date):''),signal),
     accessRole:signal=>json<{isAdmin:boolean;isSuperAdmin:boolean}>('/admin/status',signal),
     accessOverview:signal=>json<AccessOverview>('/admin/access',signal),
     setAdminAccess:(email,active)=>json<{email:string;active:boolean}>('/admin/access',undefined,{email,active}),

@@ -1,3 +1,4 @@
+import type {ScheduleDay} from './venueSchedule';
 export type Status = 'pending' | 'under_consideration' | 'approved' | 'rejected';
 export type EventType = 'tech_competition' | 'hackathon' | 'workshop' | 'tech_talk';
 export type Provider = 'google' | 'microsoft';
@@ -30,6 +31,7 @@ export interface AccessGrant {email:string;active:boolean;updated_at:string;upda
 export interface AccessEvent {id:string;actor_email:string;target_email:string;action:'granted'|'revoked';created_at:string}
 export interface AccessOverview {superAdmins:string[];grants:AccessGrant[];history:AccessEvent[]}
 export interface AdminApi {
+ scheduleDay?(date?:string,signal?:AbortSignal):Promise<ScheduleDay>;
  accessRole?(signal?:AbortSignal):Promise<{isAdmin:boolean;isSuperAdmin:boolean}>;
  accessOverview?(signal?:AbortSignal):Promise<AccessOverview>;
  setAdminAccess?(email:string,active:boolean):Promise<{email:string;active:boolean}>;
