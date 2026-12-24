@@ -5,7 +5,7 @@ import {typeLabels} from './contracts';
 import {errorMessage} from './api';
 import {dateLabel,timeLabel,todayIST} from './time';
 import {ProposalList} from './ProposalList';
-import {clock,dateShift,focusedHours,timelineRows,venueKey,type ScheduleDay,type PositionedBooking} from './venueSchedule';
+import {clock,dateShift,focusedHours,timelineRows,venueKey,dayStart,type ScheduleDay,type PositionedBooking} from './venueSchedule';
 import './venueSchedule.css';
 
 const number=(n:number)=>n.toLocaleString('en-IN');
@@ -48,6 +48,7 @@ function VenueSchedule({api,onOpen,refresh,onList}:{api:AdminApi;onOpen:(id:stri
  },[api,requestedDate,refresh,retry]);
  const rows=useMemo(()=>data?timelineRows(data.date,data.events,data.venues):[],[data]);
  const hours=useMemo(()=>focusedHours(rows),[rows]);
+ const inventory=useMemo(()=>new Map((data?.inventory??[]).map(v=>[venueKey(v.name),v])),[data]);
  const from=windowMode==='full'?0:windowMode==='custom'?fromCustom:hours.from;
  const to=windowMode==='full'?1440:windowMode==='custom'?toCustom:hours.to;
  const visibleRows=rows.filter(row=>!venue||row.key===venue).map(row=>({...row,bookings:row.bookings.filter(b=>(!type||b.type===type)&&b.end>from&&b.start<to)}));
@@ -88,20 +89,25 @@ function VenueSchedule({api,onOpen,refresh,onList}:{api:AdminApi;onOpen:(id:stri
      <section className="panel timeline-panel" aria-label="Venue booking timeline">
        <div className="timeline-heading"><div><h2>{dateText}</h2><p className="muted">Click an event to review its proposal.</p></div><span className="timeline-zone"><Clock3 size={16}/> IST · {clock(from)}–{clock(to)}</span></div>
        {conflictCount>0&&<div className="timeline-conflict" role="status"><AlertTriangle size={18}/> {conflictCount} visible event{conflictCount===1?' has':'s have'} a venue overlap. Review the highlighted bookings before making changes.</div>}
-       {displayed.length===0?<div className="empty-state"><CalendarDays size={30}/><strong>{rows.length?'No matching bookings':'No approved venue bookings yet'}</strong><p className="muted">{rows.length?'Change the venue or event type filter.':'Approved events appear here automatically. The schedule is connected to the live proposal service.'}</p></div>:
+       {displayed.length===0?<div className="empty-state"><CalendarDays size={30}/><strong>{rows.length?'No matching bookings':'No venues or approved bookings yet'}</strong><p className="muted">{rows.length?'Change the venue or event type filter.':'Approved events appear here automatically. The schedule is connected to the live proposal service.'}</p></div>:
        <><p className="venue-scroll-hint">Swipe or scroll horizontally to see later times.</p><div className="venue-scroll" role="region" aria-label="Scrollable venue timeline" tabIndex={0}>
          <div className="venue-grid" style={{'--timeline-width':minWidth+'px'} as React.CSSProperties}>
            <div className="venue-grid-head"><div className="venue-label venue-head-label">Venue</div><div className="venue-hours-axis">{steps.map(minute=><span className={minute===to?'axis-last':''} key={minute} style={{left:(minute-from)/(to-from)*100+'%'}}>{clock(minute)}</span>)}</div></div>
            {displayed.map(row=><div className="venue-grid-row" key={row.key}>
-             <div className="venue-label"><strong>{row.name}</strong><small>{row.bookings.length?row.bookings.length+' event'+(row.bookings.length===1?'':'s'):'No booking in view'}</small></div>
-             <div className="venue-track" style={{height:Math.max(92,row.lanes*ROW_HEIGHT+16),backgroundSize:(60/(to-from)*100)+'% 100%'}}>
-                {row.bookings.length===0?<span className="venue-empty-track">No approved booking</span>:row.bookings.map(booking=><BookingBlock key={booking.id} booking={booking} from={from} to={to} onOpen={onOpen}/>)}
+             <div className="venue-label"><strong>{row.name}</strong><small>{inventory.has(row.key)?inventory.get(row.key)!.capacity+' seats · '+inventory.get(row.key)!.building:'Unregistered venue'}</small><small>{row.bookings.length?row.bookings.length+' event'+(row.bookings.length===1?'':'s'):'No booking in view'}</small></div>
+             <div className={'venue-track'+(inventory.has(row.key)?' registered-track':'')} style={{height:Math.max(92,row.lanes*ROW_HEIGHT+16),backgroundSize:(60/(to-from)*100)+'% 100%'}}>
+                {(inventory.get(row.key)?.availability??[]).map(window=>{
+                  const start=Math.max(from,(Date.parse(window.start_at)-dayStart(date))/60000);
+                  const end=Math.min(to,(Date.parse(window.end_at)-dayStart(date))/60000);
+                  return end>start?<span key={window.start_at} className="venue-available-range" title={'Configured availability '+timeLabel(window.start_at)+'–'+timeLabel(window.end_at)+' IST'} style={{left:(start-from)/(to-from)*100+'%',width:(end-start)/(to-from)*100+'%'}}/>:null;
+                })}
+                {row.bookings.length===0?<span className="venue-empty-track">{inventory.has(row.key)?inventory.get(row.key)!.availability.length?'No approved booking':'No availability configured':'No approved booking · availability unknown'}</span>:row.bookings.map(booking=><BookingBlock key={booking.id} booking={booking} from={from} to={to} onOpen={onOpen}/>)}
              </div>
            </div>)}
          </div>
        </div></>}
-       <div className="venue-legend"><span><i className="legend-hackathon"/> Hackathon</span><span><i className="legend-workshop"/> Workshop</span><span><i className="legend-tech_competition"/> Competition</span><span><i className="legend-tech_talk"/> Tech talk</span><span><i className="legend-clash"/> Venue conflict</span></div>
-       <p className="venue-note">Capacity labels are expected participant counts from proposals, not verified hall capacities. Unlisted venues are not shown as available.</p>
+       <div className="venue-legend"><span><i className="legend-hackathon"/> Hackathon</span><span><i className="legend-workshop"/> Workshop</span><span><i className="legend-tech_competition"/> Competition</span><span><i className="legend-tech_talk"/> Tech talk</span><span><i className="legend-clash"/> Venue conflict</span><span><i className="legend-available"/> Configured availability</span></div>
+       <p className="venue-note">Event blocks show expected participants; registered venue rows show configured seating capacity. Green tracks indicate configured availability, not a guarantee of a free slot. Unregistered rooms have unknown availability.</p>
      </section>
      {visible.length>0&&<section className="panel venue-agenda"><h2>Bookings in this view</h2><p className="muted">Full event names, exact dates and capacity are always readable here.</p>
         {visible.sort((a,b)=>a.start-b.start||a.event_title.localeCompare(b.event_title)).map(event=><button type="button" key={event.id} className="venue-agenda-row" onClick={()=>onOpen(event.id)}>

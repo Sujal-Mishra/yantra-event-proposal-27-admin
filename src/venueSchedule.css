@@ -12,3 +12,5 @@
 .venue-scroll-hint{display:none}
 @media(max-width:1100px){.venue-scroll-hint{display:block;color:#57686a;font-size:12px;margin:0 16px 9px}}
 @media(max-width:600px){.agenda-clear{display:none}}
+
+.venue-track.registered-track{background-color:#f2f1ee}.venue-available-range{position:absolute;top:0;bottom:0;background:#e5f1e8;border-inline:1px solid #c0dbc8;pointer-events:none}.venue-empty-track{z-index:1}.legend-available{background:#e5f1e8}.venue-label small{overflow-wrap:anywhere}

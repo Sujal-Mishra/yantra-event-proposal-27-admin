@@ -1,3 +1,5 @@
+import type {VenueRegistryDay,VenueInput,VenueWindowInput,VenueRecord} from './venueRegistry';
+import type {SuggestionParams,SuggestionResult} from './schedulingSuggestions';
 import type {ScheduleDay} from './venueSchedule';
 export type Status = 'pending' | 'under_consideration' | 'approved' | 'rejected';
 export type EventType = 'tech_competition' | 'hackathon' | 'workshop' | 'tech_talk';
@@ -31,6 +33,10 @@ export interface AccessGrant {email:string;active:boolean;updated_at:string;upda
 export interface AccessEvent {id:string;actor_email:string;target_email:string;action:'granted'|'revoked';created_at:string}
 export interface AccessOverview {superAdmins:string[];grants:AccessGrant[];history:AccessEvent[]}
 export interface AdminApi {
+ venues?(date?:string,signal?:AbortSignal):Promise<VenueRegistryDay>;
+ saveVenue?(id:string,body:VenueInput):Promise<Omit<VenueRecord,'availability'>>;
+ saveVenueAvailability?(id:string,date:string,windows:VenueWindowInput[],expectedUpdatedAt:string):Promise<VenueRecord>;
+ suggestions?(id:string,params:SuggestionParams,signal?:AbortSignal):Promise<SuggestionResult>;
  scheduleDay?(date?:string,signal?:AbortSignal):Promise<ScheduleDay>;
  accessRole?(signal?:AbortSignal):Promise<{isAdmin:boolean;isSuperAdmin:boolean}>;
  accessOverview?(signal?:AbortSignal):Promise<AccessOverview>;

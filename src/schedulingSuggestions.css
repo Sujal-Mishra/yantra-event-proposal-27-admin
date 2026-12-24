@@ -1,0 +1,31 @@
+.schedule-suggestions {
+  background: var(--canvas);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  padding: 14px;
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.suggestions-heading { display: flex; align-items: flex-start; gap: 9px; }
+.suggestions-heading > svg { color: var(--accent); margin-top: 3px; }
+.suggestions-heading h3 { font-size: 1rem; line-height: 1.4; }
+.suggestions-heading p, .suggestions-empty p, .suggestions-footnote { font-size: .88rem; line-height: 1.55; color: var(--muted); margin-top: 3px; }
+.suggestions-query { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.suggestions-query label { min-width: 0; color: var(--ink); font-weight: 600; font-size: .88rem; display: grid; gap: 5px; }
+.suggestions-query input, .suggestions-query select { width: 100%; min-width: 0; }
+.suggestions-search { width: 100%; justify-content: center; }
+.suggestions-empty { background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
+.suggestions-summary { font-size: .86rem; font-weight: 650; color: var(--green); }
+.suggestions-list { display: grid; gap: 8px; list-style: none; padding: 0; margin: 0; }
+.suggestion-card { display: grid; gap: 7px; padding: 12px; background: var(--paper); border: 1px solid var(--line); border-radius: 8px; overflow-wrap: anywhere; }
+.suggestion-card.is-selected { border-color: var(--green); box-shadow: 0 0 0 1px var(--green); }
+.suggestion-card strong, .suggestion-detail { display: flex; align-items: flex-start; gap: 6px; }
+.suggestion-card strong svg { color: var(--accent); margin-top: 3px; }
+.suggestion-building { color: var(--muted); font-size: .84rem; padding-left: 22px; }
+.suggestion-detail { color: var(--ink); font-size: .86rem; line-height: 1.45; }
+.suggestion-detail svg { color: var(--muted); flex-shrink: 0; margin-top: 2px; }
+.suggestion-reasons { padding-left: 19px; margin: 1px 0 2px; color: var(--muted); font-size: .82rem; line-height: 1.5; }
+.suggestion-card > button { width: 100%; justify-content: center; }
+.suggestions-footnote { border-top: 1px solid var(--line); padding-top: 10px; margin: 0; }
+@media (max-width: 480px) { .suggestions-query { grid-template-columns: 1fr; } }

@@ -1,0 +1,33 @@
+.venue-registry { display:grid; gap:20px; min-width:0; }
+.venue-registry .page-heading { margin-bottom:0; align-items:flex-start; }
+.registry-actions { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.registry-callout,.registry-notice { display:flex; align-items:flex-start; gap:10px; border:1px solid #cbded6; background:#eef7f2; padding:14px 15px; border-radius:9px; color:#224b39; }
+.registry-callout svg,.registry-notice svg { flex:none; margin-top:2px; }
+.registry-directory,.registry-edit { min-width:0; }
+.registry-filters,.registry-form-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; margin-bottom:18px; }
+.venue-registry label { display:flex; flex-direction:column; gap:5px; font-weight:650; font-size:.9rem; min-width:0; }
+.venue-registry input,.venue-registry select,.venue-registry textarea { width:100%; min-width:0; }
+.registry-cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr)); gap:14px; }
+.registry-card { display:flex; flex-direction:column; gap:11px; padding:17px; border:1px solid var(--line); border-radius:9px; min-width:0; }
+.registry-card.selected { border-color:var(--accent); box-shadow:0 0 0 1px var(--accent); }
+.registry-card-title { display:flex; align-items:flex-start; gap:10px; }
+.registry-card-title svg { flex:none; margin-top:3px; color:var(--accent-deep); }
+.registry-card-title>div { min-width:0; flex:1; }
+.registry-card-title h3 { font-size:1.08rem; margin:0; overflow-wrap:anywhere; }
+.registry-card-title p { font-size:.87rem; color:var(--muted); margin:2px 0 0; overflow-wrap:anywhere; }
+.registry-card-title .status-badge { flex:none; }
+.registry-card-cap { display:flex; align-items:center; gap:6px; font-size:.92rem; }
+.registry-card-equipment,.registry-card-slots { color:var(--muted); margin:0; font-size:.9rem; overflow-wrap:anywhere; }
+.registry-card .button { margin-top:auto; align-self:flex-start; }
+.registry-form { display:grid; gap:12px; }
+.registry-form-grid { margin:0; }
+.registry-form>button { justify-self:start; }
+.registry-availability { border-top:1px solid var(--line); margin-top:22px; padding-top:20px; }
+.registry-availability h3 { margin:0 0 4px; font-size:1.1rem; }
+.registry-availability>p { margin:0 0 16px; color:var(--muted); font-size:.92rem; }
+.registry-window { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto; gap:10px; align-items:end; padding:12px; background:#f6f8f6; border:1px solid var(--line-soft); border-radius:8px; }
+@media(max-width:700px) {
+  .venue-registry .page-heading { flex-direction:column; }
+  .registry-filters,.registry-form-grid,.registry-window { grid-template-columns:1fr; }
+  .registry-window>button { justify-self:start; }
+}

@@ -4,7 +4,8 @@ export interface ScheduleBooking {
   id:string;event_title:string;cc_name:string;type:EventType;
   preferred_venue:string;start_at:string;end_at:string;expected_capacity:number;
 }
-export interface ScheduleDay { date:string;events:ScheduleBooking[];venues:string[] }
+export interface ScheduleInventory {id:string;name:string;building:string;capacity:number;availability:{start_at:string;end_at:string}[]}
+export interface ScheduleDay { date:string;events:ScheduleBooking[];venues:string[];inventory?:ScheduleInventory[] }
 export const MINUTES=1440;
 export function dayStart(date:string){return Date.parse(date+'T00:00:00+05:30')}
 export function dateShift(date:string,days:number){

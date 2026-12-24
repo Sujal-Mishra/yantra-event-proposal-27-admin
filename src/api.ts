@@ -1,3 +1,5 @@
+import type {VenueRegistryDay,VenueRecord} from './venueRegistry';
+import type {SuggestionResult} from './schedulingSuggestions';
 import type {ScheduleDay} from './venueSchedule';
 import type {AccessOverview,AdminApi,AuthPort,Audit,Conflict,List,ListParams,Proposal,StatusUpdate,LogisticsUpdate,ProposalDocument} from './contracts';
 export class ApiError extends Error {
@@ -47,6 +49,10 @@ export function createApi(rawOrigin:string,auth:AuthPort,sessionLost:()=>void,fe
     return result.data as T;
   }
   return {
+    venues:(date,signal)=>json<VenueRegistryDay>('/admin/venues'+(date?'?date='+encodeURIComponent(date):''),signal),
+    saveVenue:(id,body)=>json<Omit<VenueRecord,'availability'>>('/admin/venues/'+urlId(id),undefined,body),
+    saveVenueAvailability:(id,date,windows,expectedUpdatedAt)=>json<VenueRecord>('/admin/venues/'+urlId(id)+'/availability',undefined,{date,windows,expected_updated_at:expectedUpdatedAt}),
+    suggestions:(id,params,signal)=>{const query=new URLSearchParams();for(const [key,value] of Object.entries(params))if(value!==undefined)query.set(key,String(value));return json<SuggestionResult>('/admin/proposal/'+urlId(id)+'/suggestions?'+query,signal)},
     scheduleDay:(date,signal)=>json<ScheduleDay>('/admin/schedule'+(date?'?date='+encodeURIComponent(date):''),signal),
     accessRole:signal=>json<{isAdmin:boolean;isSuperAdmin:boolean}>('/admin/status',signal),
     accessOverview:signal=>json<AccessOverview>('/admin/access',signal),

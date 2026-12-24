@@ -1,3 +1,5 @@
+import {SchedulingSuggestions} from './SchedulingSuggestions';
+import type {ScheduleSuggestion} from './schedulingSuggestions';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { AlertTriangle, ArrowLeft, CalendarClock, Check, ChevronDown, ClipboardList, Download, FileText, History, ImageOff, MapPin, Star, Users } from 'lucide-react';
 import { ApiError, errorMessage, venueClashes } from './api';
@@ -201,6 +203,16 @@ function LoadedDetail({api,proposal:initial,onBack,onChanged,onGuardChange,backL
   const [decision,setDecision]=useState<Status>(initial.status);
   const [note,setNote]=useState(initial.admin_note??'');
   const [venue,setVenue]=useState(initial.preferred_venue);
+  const [knownVenues,setKnownVenues]=useState<Array<{name:string;capacity:number}>>([]);
+  const [chosenSuggestion,setChosenSuggestion]=useState<ScheduleSuggestion|null>(null);
+  useEffect(()=>{
+    if(!api.venues)return;
+    const controller=new AbortController();
+    api.venues(undefined,controller.signal).then(result=>{
+      if(!controller.signal.aborted)setKnownVenues(result.venues.filter(v=>v.active).map(v=>({name:v.name,capacity:v.capacity})));
+    }).catch(()=>{if(!controller.signal.aborted)setKnownVenues([]);});
+    return()=>controller.abort();
+  },[api]);
   const [start,setStart]=useState(istInput(initial.start_at));
   const [end,setEnd]=useState(istInput(initial.end_at));
   const [rank,setRank]=useState(initial.featured_rank===null?'':String(initial.featured_rank));
@@ -216,7 +228,13 @@ function LoadedDetail({api,proposal:initial,onBack,onChanged,onGuardChange,backL
   function resetConflict(){setConflict(null);setConfirmed(false);}
   function resetMessage(){setNotice(null);setFailure(null);resetConflict();}
   const decisionDirty=proposal.status!==decision||(proposal.admin_note??'')!==note.trim();
-  const logisticsDirty=proposal.preferred_venue!==venue.trim()||istInput(proposal.start_at)!==start||istInput(proposal.end_at)!==end;
+  const logisticsDirty=proposal.preferred_venue!==venue.trim()||istInput(proposal.start_at)!==start||istInput(proposal.end_at)!==end||
+    (chosenSuggestion!==null&&((start===istInput(chosenSuggestion.start_at)&&Date.parse(chosenSuggestion.start_at)!==Date.parse(proposal.start_at))||(end===istInput(chosenSuggestion.end_at)&&Date.parse(chosenSuggestion.end_at)!==Date.parse(proposal.end_at))));
+  function selectSuggestion(suggestion:ScheduleSuggestion){
+    if(lock.current)return;
+    setChosenSuggestion(suggestion);setVenue(suggestion.venue_name);
+    setStart(istInput(suggestion.start_at));setEnd(istInput(suggestion.end_at));resetMessage();
+  }
   const rankDirty=rank.trim()!==(proposal.featured_rank===null?'':String(proposal.featured_rank));
   useEffect(()=>{onGuardChange({dirty:decisionDirty||logisticsDirty||rankDirty,busy:!!busy});return()=>onGuardChange({dirty:false,busy:false});},[decisionDirty,logisticsDirty,rankDirty,busy,onGuardChange]);
   async function mutate(action:Mutation,force=false){
@@ -232,8 +250,8 @@ function LoadedDetail({api,proposal:initial,onBack,onChanged,onGuardChange,backL
       else updated=await api.featured(proposal.id,action.rank);
       if(!mounted.current){onChanged();return;}
       setProposal(updated);
-      if(action.kind==='decision'){setDecision(updated.status);setNote(updated.admin_note??'');}
-      if(action.kind==='logistics'){setVenue(updated.preferred_venue);setStart(istInput(updated.start_at));setEnd(istInput(updated.end_at));}
+      if(action.kind==='decision'){setDecision(updated.status);setNote(updated.admin_note??'');if(!logisticsDirty){setVenue(updated.preferred_venue);setStart(istInput(updated.start_at));setEnd(istInput(updated.end_at));setChosenSuggestion(null);}}
+      if(action.kind==='logistics'){setChosenSuggestion(null);setVenue(updated.preferred_venue);setStart(istInput(updated.start_at));setEnd(istInput(updated.end_at));}
       if(action.kind==='featured')setRank(updated.featured_rank===null?'':String(updated.featured_rank));
       resetConflict();
       setRevision(n=>n+1);
@@ -254,6 +272,7 @@ function LoadedDetail({api,proposal:initial,onBack,onChanged,onGuardChange,backL
   }
   function submitDecision(e:FormEvent<HTMLFormElement>){
     e.preventDefault();if(lock.current||!decisionDirty)return;
+    if(decision==='approved'&&logisticsDirty){setFailure({kind:'decision',text:'Save your logistics changes before approving this proposal.'});return;}
     if(decision==='rejected'&&!note.trim()){setFailure({kind:'decision',text:'Enter a reviewer note before rejecting this proposal.'});return;}
     void mutate({kind:'decision',body:{status:decision,...(note.trim()?{admin_note:note.trim()}:{})}});
   }
@@ -263,8 +282,8 @@ function LoadedDetail({api,proposal:initial,onBack,onChanged,onGuardChange,backL
     try{
       if(!venue.trim())throw new Error('Enter a venue.');
       // Preserve exact original timestamps when that individual input is unchanged.
-      const startAt=start===istInput(proposal.start_at)?proposal.start_at:inputToIso(start);
-      const endAt=end===istInput(proposal.end_at)?proposal.end_at:inputToIso(end);
+      const startAt=chosenSuggestion&&start===istInput(chosenSuggestion.start_at)?chosenSuggestion.start_at:start===istInput(proposal.start_at)?proposal.start_at:inputToIso(start);
+      const endAt=chosenSuggestion&&end===istInput(chosenSuggestion.end_at)?chosenSuggestion.end_at:end===istInput(proposal.end_at)?proposal.end_at:inputToIso(end);
       if(Date.parse(startAt)>=Date.parse(endAt))throw new Error('The end time must be after the start time.');
       void mutate({kind:'logistics',body:{preferred_venue:venue.trim(),start_at:startAt,end_at:endAt}});
     }catch(err){setFailure({kind:'logistics',text:err instanceof Error?err.message:'Enter valid logistics.'});}
@@ -316,22 +335,24 @@ function LoadedDetail({api,proposal:initial,onBack,onChanged,onGuardChange,backL
             </label>
             {decision==='approved'&&proposal.status!=='approved'&&<p className="muted">Approval makes this event available in the approved public catalogue.</p>}
             {proposal.status==='approved'&&decision!=='approved'&&<p className="muted">Changing this status will remove the event from the approved public catalogue.</p>}
+            {decision==='approved'&&logisticsDirty&&<p className="unsaved-label">Save the new venue and times before approving.</p>}
             {decisionDirty&&<p className="unsaved-label">Unsaved decision changes</p>}
             {feedback('decision')}
-            <div className="form-actions"><button type="submit" className="button button-primary" disabled={controlsDisabled||!decisionDirty||(decision==='rejected'&&!note.trim())}>{busy==='decision'?'Saving...':'Save decision'}</button></div>
+            <div className="form-actions"><button type="submit" className="button button-primary" disabled={controlsDisabled||!decisionDirty||(decision==='approved'&&logisticsDirty)||(decision==='rejected'&&!note.trim())}>{busy==='decision'?'Saving...':'Save decision'}</button></div>
           </form>
         </section>
         <section className="panel detail-section">
           <header className="panel-header"><div><p className="eyebrow">Schedule</p><h2><MapPin size={19}/> Logistics</h2></div></header>
           <form className="form-stack fields" onSubmit={submitLogistics}>
-            <label>Venue<input type="text" value={venue} required disabled={controlsDisabled} onChange={e=>{setVenue(e.target.value);resetMessage();}}/></label>
+            <label>Venue<input type="text" list="registered-venues" value={venue} required disabled={controlsDisabled} onChange={e=>{setVenue(e.target.value);resetMessage();}}/><datalist id="registered-venues">{knownVenues.map(v=><option key={v.name} value={v.name}>{v.capacity} seats</option>)}</datalist></label>
             <label>Start date and time (IST)<input type="datetime-local" value={start} required disabled={controlsDisabled} onChange={e=>{setStart(e.target.value);resetMessage();}}/></label>
             <label>End date and time (IST)<input type="datetime-local" value={end} required disabled={controlsDisabled} onChange={e=>{setEnd(e.target.value);resetMessage();}}/></label>
-            <p className="muted">Dates are entered in Indian Standard Time (UTC+05:30). The server checks for approved venue overlaps. Capacity and other submitted fields are read-only.</p>
+            <p className="muted">Dates are entered in Indian Standard Time (UTC+05:30). New assignments must use active registered venues with adequate seating and configured availability. The server rechecks overlaps on save. Expected attendance is read-only.</p>
             {logisticsDirty&&<p className="unsaved-label">Unsaved logistics changes</p>}
             {feedback('logistics')}
             <div className="form-actions"><button type="submit" className="button button-primary" disabled={controlsDisabled||!logisticsDirty}>{busy==='logistics'?'Saving...':'Save logistics'}</button></div>
           </form>
+          {api.suggestions&&<SchedulingSuggestions proposal={proposal} load={api.suggestions} onSelect={selectSuggestion} disabled={controlsDisabled}/>}
         </section>
         <section className="panel detail-section">
           <header className="panel-header"><div><p className="eyebrow">Catalogue</p><h2><Star size={19}/> Featured rank</h2></div></header>
