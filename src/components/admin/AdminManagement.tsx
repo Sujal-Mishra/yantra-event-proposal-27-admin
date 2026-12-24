@@ -4,6 +4,7 @@ import {RefreshCw,ShieldCheck,UserPlus,UserRoundX} from 'lucide-react';
 import type {AccessOverview,AdminApi} from '@/lib/contracts';
 import {errorMessage} from '@/lib/api';
 import {ui} from '@/lib/ui';
+import {SkeletonRows} from '@/components/Skeleton';
 
 export function AdminManagement({api,onGuardChange}:{api:AdminApi;onGuardChange:(value:{dirty:boolean;busy:boolean})=>void}){
  const [data,setData]=useState<AccessOverview|null>(null),[email,setEmail]=useState(''),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
@@ -43,7 +44,7 @@ export function AdminManagement({api,onGuardChange}:{api:AdminApi;onGuardChange:
      {error&&<p className={ui.error+' mt-3'} role="alert">{error}</p>}{notice&&<p role="status" className="mt-3 text-[12.5px] text-[#242873]">{notice}</p>}
    </div>
    <div className={ui.card+' p-5 max-[820px]:p-4'}><h2 className={ui.panelTitle}>Authorized accounts</h2><p className={ui.panelSub+' mb-3'}>Super Admins are protected.</p>
-     {loading&&<p role="status" className="text-[12.5px] text-[#878a99]">Loading access records…</p>}
+     {loading&&<SkeletonRows rows={4} label="Loading access records"/>}
      {data&&<div>
        {data.superAdmins.map(target=><div key={target} className="flex flex-wrap items-center justify-between gap-3 border-t border-[#e9ebec] py-2.5 [overflow-wrap:anywhere]"><div><strong className="block text-[12.5px] font-medium text-[#495057]">{target}</strong><small className="mt-0.5 flex items-center gap-1.5 text-[11.5px] text-[#878a99]"><ShieldCheck size={14} className="text-[#2e3191]"/> Super Admin · Protected</small></div></div>)}
        {data.grants.map(grant=><div key={grant.email} className="flex flex-wrap items-center justify-between gap-3 border-t border-[#e9ebec] py-2.5 [overflow-wrap:anywhere]"><div><strong className="block text-[12.5px] font-medium text-[#495057]">{grant.email}</strong><small className="mt-0.5 block text-[11.5px] text-[#878a99]">{grant.active?'Admin · Active':'Revoked'} · {new Date(grant.updated_at).toLocaleDateString('en-GB',{timeZone:'Asia/Kolkata'})}</small></div><button type="button" className={ui.btn+' '+ui.btnSecondary} disabled={busy||loading} onClick={()=>void update(grant.email,!grant.active)}>{grant.active?<><UserRoundX size={15}/> Revoke</>:<><UserPlus size={15}/> Restore</>}</button></div>)}

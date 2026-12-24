@@ -7,7 +7,7 @@ export type Status = 'pending' | 'under_consideration' | 'approved' | 'rejected'
 export type EventType = 'tech_competition' | 'hackathon' | 'workshop' | 'tech_talk';
 export type Provider = 'google' | 'microsoft';
 export interface Identity { name: string; email: string }
-export interface AuthPort { session(): Promise<Identity|null>; signIn(provider: Provider): Promise<void|'redirected'>; signOut(): Promise<void>; token(): Promise<string> }
+export interface AuthPort { session(): Promise<Identity|null>; signIn(provider: Provider): Promise<boolean>; signOut(): Promise<void>; token(): Promise<string> }
 export interface Proposal {
   id:string; created_at:string; updated_at:string; submitted_by_user_id:string; submitted_by_email:string;
   status:Status; admin_note:string|null; featured_rank:number|null; logo_url:string|null;

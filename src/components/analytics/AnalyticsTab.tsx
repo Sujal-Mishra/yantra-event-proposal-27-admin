@@ -8,6 +8,7 @@ import {dateLabel,todayIST} from '@/lib/time';
 import {dateShift} from '@/lib/venueSchedule';
 import {validAnalyticsRange,type AnalyticsGroup,type AnalyticsRange,type AnalyticsResult,type AnalyticsStatusCounts} from '@/lib/analytics';
 import {ui} from '@/lib/ui';
+import {AnalyticsSkeleton} from '@/components/Skeleton';
 
 const statusOrder:Status[]=['approved','pending','under_consideration','rejected'];
 const statusBarColor:Record<Status,string>={approved:'bg-[#2e3191]',pending:'bg-[#f7b84b]',under_consideration:'bg-[#299cdb]',rejected:'bg-[#f06548]'};
@@ -126,7 +127,7 @@ export function AnalyticsTab({api,refresh}:{api:AdminApi;refresh:number}){
       <p className="col-span-full text-[11.5px] text-[#878a99]">Event dates in IST · up to 31 days.</p>
       {filterError&&<div role="alert" className={ui.error+' col-span-full'}>{filterError}</div>}
     </form>
-    {loading&&<div className={ui.card+' p-5 text-center text-[12.5px] text-[#878a99]'} role="status">Loading live analytics…</div>}
+    {loading&&<AnalyticsSkeleton/>}
     {error&&<div className={ui.error} role="alert">{error} <button className={ui.btn+' '+ui.btnSecondary+' ml-2'} type="button" onClick={()=>setRevision(n=>n+1)}>Retry</button></div>}
     {data&&<>
       <div className="flex items-center gap-1.5 text-[12px] font-medium text-[#878a99]"><BarChart3 size={14} className="text-[#2e3191]"/> {dayText(data.range.from)}{data.range.to===data.range.from?'':' – '+dayText(data.range.to)} · {fmt(data.range.days)} day{data.range.days===1?'':'s'} · IST</div>

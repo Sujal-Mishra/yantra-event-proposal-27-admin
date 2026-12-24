@@ -10,6 +10,7 @@ import {QuickVenueChange} from '@/components/schedule/QuickVenueChange';
 import type {VenueBookingSnapshot} from '@/lib/venueChange';
 import {clock,dateShift,focusedHours,timelineRows,venueKey,dayStart,type ScheduleDay,type PositionedBooking} from '@/lib/venueSchedule';
 import {ui} from '@/lib/ui';
+import {ScheduleSkeleton} from '@/components/Skeleton';
 
 const number=(n:number)=>n.toLocaleString('en-IN');
 const ROW_HEIGHT=77;
@@ -89,7 +90,7 @@ function VenueSchedule({api,onOpen,refresh,onList,onGuardChange}:{api:AdminApi;o
      <label className={fieldLabel+' min-w-[140px] flex-1 max-[820px]:min-w-[calc(50%-6px)] max-[540px]:min-w-full'}><span>Time window</span><select aria-label="Time window" className={ui.input} value={windowMode} onChange={e=>setWindowMode(e.target.value as typeof windowMode)}><option value="focus">Event hours</option><option value="full">Full 24 hours</option><option value="custom">Custom hours</option></select></label>
      {windowMode==='custom'&&<div className="flex w-full gap-3 max-[540px]:flex-wrap"><label className={fieldLabel+' max-w-[200px] flex-1 max-[540px]:max-w-none'}><span>From</span><select aria-label="Window start" className={ui.input} value={fromCustom} onChange={e=>{const value=Number(e.target.value);setFromCustom(value);if(toCustom<=value)setToCustom(value+60)}}>{Array.from({length:24},(_,i)=><option key={i} value={i*60}>{clock(i*60)}</option>)}</select></label><label className={fieldLabel+' max-w-[200px] flex-1 max-[540px]:max-w-none'}><span>To</span><select aria-label="Window end" className={ui.input} value={toCustom} onChange={e=>setToCustom(Number(e.target.value))}>{Array.from({length:24},(_,i)=>(i+1)*60).filter(i=>i>fromCustom).map(i=><option key={i} value={i}>{clock(i)}</option>)}</select></label></div>}
    </section>
-   {loading&&<div className={ui.card+' '+ui.loading} role="status"><RefreshCw size={18}/> Loading venue schedule…</div>}
+   {loading&&<ScheduleSkeleton/>}
    {!loading&&error&&<div className={ui.card+' flex flex-wrap items-center justify-center gap-3 p-6 text-[#878a99]'} role="alert"><AlertTriangle size={20}/><p>{error}</p><button className={ui.btn+' '+ui.btnSecondary} onClick={()=>setRetry(v=>v+1)}>Retry</button></div>}
    {!loading&&!error&&data&&<>
      <div className="mb-4 grid grid-cols-4 gap-4 max-[1000px]:grid-cols-2 max-[820px]:gap-2.5" aria-live="polite">

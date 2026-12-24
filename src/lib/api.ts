@@ -35,32 +35,70 @@ export function venueClashes(error:unknown):Conflict[]{
  if(!Array.isArray(value))return [];
  return value.filter((x):x is Conflict=>!!x&&typeof x==='object'&&typeof x.id==='string'&&typeof x.event_title==='string'&&typeof x.start_at==='string'&&typeof x.end_at==='string');
 }
-function withSignal<T>(promise:Promise<T>,signal?:AbortSignal):Promise<T>{
-  if(!signal)return promise;
-  if(signal.aborted)return Promise.reject(new DOMException('Aborted','AbortError'));
-  return new Promise<T>((resolve,reject)=>{
-    const abort=()=>reject(new DOMException('Aborted','AbortError'));
-    signal.addEventListener('abort',abort,{once:true});
-    promise.then(
-      value=>{signal.removeEventListener('abort',abort);resolve(value)},
-      error=>{signal.removeEventListener('abort',abort);reject(error)}
-    );
-  });
+interface PendingGet<T = unknown> {
+  key:string;
+  controller:AbortController;
+  active:number;
+  settled:boolean;
+  promise:Promise<T>;
 }
 export function createApi(rawOrigin:string,auth:AuthPort,sessionLost:()=>void,fetcher:typeof fetch=fetch,permissionLost?:()=>void):AdminApi {
   const base=new URL(rawOrigin);
   if(!['http:','https:'].includes(base.protocol)||base.username||base.password||base.pathname!=='/'||base.search||base.hash)throw new Error('NEXT_PUBLIC_API_URL must be an API origin');
   const origin=base.origin;
-  const pendingGets=new Map<string,Promise<unknown>>();
-  function dedupeGet<T>(key:string,load:()=>Promise<T>,signal?:AbortSignal):Promise<T>{
-    let task=pendingGets.get(key) as Promise<T>|undefined;
-    if(!task){
-      task=load();
-      pendingGets.set(key,task);
-      const clear=()=>{if(pendingGets.get(key)===task)pendingGets.delete(key)};
-      task.then(clear,clear);
+  const pendingGets=new Map<string,PendingGet>();
+  function scheduleAbort(entry:PendingGet){
+    if(entry.active!==0||entry.settled)return;
+    setTimeout(()=>{
+      if(entry.active!==0||entry.settled)return;
+      if(pendingGets.get(entry.key)===entry)pendingGets.delete(entry.key);
+      entry.controller.abort();
+    },0);
+  }
+  function subscribeToGet<T>(entry:PendingGet<T>,signal?:AbortSignal):Promise<T>{
+    if(signal?.aborted)return Promise.reject(new DOMException('Aborted','AbortError'));
+    entry.active++;
+    let finished=false;
+    return new Promise<T>((resolve,reject)=>{
+      const onAbort=()=>{
+        if(finished)return;
+        finished=true;
+        entry.active--;
+        scheduleAbort(entry);
+        reject(new DOMException('Aborted','AbortError'));
+      };
+      signal?.addEventListener('abort',onAbort,{once:true});
+      entry.promise.then(
+        value=>{
+          signal?.removeEventListener('abort',onAbort);
+          if(finished)return;
+          finished=true;
+          resolve(value);
+        },
+        error=>{
+          signal?.removeEventListener('abort',onAbort);
+          if(finished)return;
+          finished=true;
+          reject(error);
+        }
+      );
+    });
+  }
+  function dedupeGet<T>(key:string,load:(signal:AbortSignal)=>Promise<T>,signal?:AbortSignal):Promise<T>{
+    if(signal?.aborted)return Promise.reject(new DOMException('Aborted','AbortError'));
+    let entry=pendingGets.get(key) as PendingGet<T>|undefined;
+    if(!entry){
+      const controller=new AbortController();
+      const created={key,controller,active:0,settled:false} as PendingGet<T>;
+      created.promise=load(controller.signal).finally(()=>{
+        created.settled=true;
+        if(pendingGets.get(key)===created)pendingGets.delete(key);
+      });
+      created.promise.catch(()=>{});
+      entry=created;
+      pendingGets.set(key,entry);
     }
-    return withSignal(task,signal);
+    return subscribeToGet(entry,signal);
   }
   async function parseFailure(response:Response){
     const result=await response.json().catch(()=>null) as {data?:unknown;message?:string;code?:string}|null;
@@ -76,9 +114,7 @@ export function createApi(rawOrigin:string,auth:AuthPort,sessionLost:()=>void,fe
     if(signal?.aborted)throw new DOMException('Aborted','AbortError');
     const response=await fetcher(origin+'/api/v1'+path,{method:body===undefined?'GET':'PUT',signal,cache:'no-store',headers:{Authorization:'Bearer '+token,...(body===undefined?{}:{'Content-Type':'application/json'})},...(body===undefined?{}:{body:JSON.stringify(body)})});
     if(!signal?.aborted&&response.status===401)sessionLost();
-    if(!signal?.aborted&&response.status===403&&permissionLost){
-      void response.clone().json().then((result:{code?:string})=>{if(!signal?.aborted&&result?.code==='FORBIDDEN')permissionLost()}).catch(()=>{});
-    }
+    if(!signal?.aborted&&response.status===403&&permissionLost&&path!=='/admin/status')permissionLost();
     return response;
   }
   async function json<T>(path:string,signal?:AbortSignal,body?:unknown):Promise<T>{
@@ -87,10 +123,10 @@ export function createApi(rawOrigin:string,auth:AuthPort,sessionLost:()=>void,fe
     if(!response.ok||result?.success!==true)throw new ApiError(response.status,result?.code||'REQUEST_FAILED',result?.message||'Request failed',result?.data);
     return result.data as T;
   }
-  function getJson<T>(path:string,signal?:AbortSignal){return dedupeGet(path,()=>json<T>(path),signal)}
+  function getJson<T>(path:string,signal?:AbortSignal){return dedupeGet(path,effectiveSignal=>json<T>(path,effectiveSignal),signal)}
   function resource(path:string,signal:AbortSignal|undefined,validate:(response:Response)=>Promise<Blob>){
-    return dedupeGet('resource:'+path,async()=>{
-      const response=await request(path);
+    return dedupeGet('resource:'+path,async effectiveSignal=>{
+      const response=await request(path,effectiveSignal);
       if(!response.ok)throw await parseFailure(response);
       return validate(response);
     },signal);

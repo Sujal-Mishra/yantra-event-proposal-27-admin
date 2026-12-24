@@ -7,6 +7,7 @@ import { ApiError, errorMessage, venueClashes } from '@/lib/api';
 import { statusLabels, typeLabels, type AdminApi, type Audit, type Conflict, type LogisticsUpdate, type Proposal, type ProposalDocument, type Status, type StatusUpdate } from '@/lib/contracts';
 import { dateLabel, inputToIso, istInput, money, timeLabel } from '@/lib/time';
 import { ui, statusBadge } from '@/lib/ui';
+import { DetailSkeleton, Skeleton, SkeletonRows } from '@/components/Skeleton';
 
 type Props = { api: AdminApi; id: string; onBack: () => void; onChanged: () => void; onGuardChange:(value:{dirty:boolean;busy:boolean})=>void; backLabel:string };
 type Mutation = { kind: 'decision'; body: StatusUpdate } | { kind: 'logistics'; body: LogisticsUpdate } | { kind: 'featured'; rank: number | null };
@@ -53,9 +54,13 @@ function Logo({api,proposal}:{api:AdminApi;proposal:Proposal}) {
     }).catch(()=>{if(!controller.signal.aborted)setFailed(true);});
     return ()=>{controller.abort();if(localUrl)URL.revokeObjectURL(localUrl);};
   },[api,proposal.id,proposal.logo_url]);
+  const logoLabel=proposal.logo_url&&failed?'Logo unavailable':'No logo submitted';
+  let content:ReactNode;
+  if(url&&!failed)content=<img className="h-full w-full object-contain" src={url} alt={proposal.event_title+' logo'} onError={()=>setFailed(true)}/>;
+  else if(proposal.logo_url&&!failed)content=<Skeleton className="h-full w-full rounded"/>;
+  else content=<span title={logoLabel} aria-label={logoLabel}><ImageOff size={24}/></span>;
   return <div className="proposal-logo grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded border border-[#e9ebec] bg-[#f3f6f9] p-2 text-[#2e3191] max-[540px]:h-[54px] max-[540px]:w-[54px]">
-    {url&&!failed?<img className="h-full w-full object-contain" src={url} alt={proposal.event_title+' logo'} onError={()=>setFailed(true)}/>:
-    <span title={proposal.logo_url?failed?'Logo unavailable':'Loading logo':'No logo submitted'} aria-label={proposal.logo_url?failed?'Logo unavailable':'Loading logo':'No logo submitted'}><ImageOff size={24}/></span>}
+    {content}
   </div>;
 }
 function StatusBadge({status}:{status:Status}) { return <span className={'status-badge inline-flex items-center rounded px-2 py-1 text-[11px] font-medium leading-tight whitespace-nowrap '+(statusBadge[status]||'bg-[#f3f6f9] text-[#495057]')}>{statusLabels[status]}</span>; }
@@ -82,7 +87,7 @@ function AuditHistory({api,id,revision}:{api:AdminApi;id:string;revision:number}
   return <section className={detailSection} aria-labelledby="audit-heading">
     <header className={panelHead}><h2 id="audit-heading" className={ui.panelTitle}>Audit history</h2></header>
     {error?<div className={ui.error+' flex flex-wrap items-center gap-2'} role="alert">{error} <button type="button" className={ui.btn+' '+ui.btnSecondary} onClick={()=>setAttempt(n=>n+1)}>Retry history</button></div>:
-      !items?<p className="text-[12.5px] text-[#878a99]" role="status">Loading activity...</p>:
+      !items?<SkeletonRows rows={3} label="Loading activity"/>:
       items.length===0?<p className="text-[12.5px] text-[#878a99]">No recorded activity yet.</p>:
       <ol className="m-0 grid list-none p-0">{items.map(item=><li className="history-item border-b border-[#e9ebec] py-3 text-[12.5px] leading-normal [overflow-wrap:anywhere] last:border-0 last:pb-0" key={item.id}>
         <strong className="font-medium text-[#495057]">{actionLabels[item.action]??label(item.action)}</strong>
@@ -120,7 +125,7 @@ function Attachments({api,id}:{api:AdminApi;id:string}) {
   return <section className={detailSection} aria-labelledby="attachments-title">
     <header className={panelHead}><h2 id="attachments-title" className={ui.panelTitle}>Attachments</h2></header>
     {error&&<div role="alert" className={ui.error+' flex flex-wrap items-center gap-2'}>{error} <button type="button" className={ui.btn+' '+ui.btnSecondary} onClick={()=>setRetry(x=>x+1)}>Retry attachments</button></div>}
-    {!documents&&!error&&<p className="text-[12.5px] text-[#878a99]" role="status">Loading attachments...</p>}
+    {!documents&&!error&&<div className="grid gap-2" role="status" aria-label="Loading attachments"><span className="sr-only">Loading attachments…</span>{Array.from({length:2},(_,i)=><div key={i} className="flex items-center justify-between gap-2.5 rounded border border-[#e9ebec] bg-[#f9fbfc] px-3 py-2.5"><div className="grid flex-1 gap-1.5"><Skeleton className="h-3 w-28"/><Skeleton className="h-2.5 w-36"/></div><Skeleton className="h-7 w-24 rounded"/></div>)}</div>}
     {documents?.length===0&&<p className="text-[12.5px] text-[#878a99]">No attachments submitted.</p>}
     {documents&&documents.length>0&&<ul className="m-0 grid list-none gap-2 p-0">{documents.map(item=><li key={item.kind} className="flex items-center justify-between gap-2.5 rounded border border-[#e9ebec] bg-[#f9fbfc] px-3 py-2.5 max-[540px]:flex-col max-[540px]:items-stretch">
       <div className="grid min-w-0 gap-0.5 [overflow-wrap:anywhere]"><strong className="text-[12.5px] font-medium text-[#495057]">{item.kind==='budget'?'Budget document':'Event description'}</strong><span className="text-[11.5px] text-[#878a99]">{item.file_name}</span></div>
@@ -375,10 +380,7 @@ function DetailLoader({api,id,onBack,onChanged,onGuardChange,backLabel}:Props) {
   if(proposal)return <LoadedDetail api={api} proposal={proposal} onBack={onBack} onChanged={onChanged} onGuardChange={onGuardChange} backLabel={backLabel}/>;
   return <section className="proposal-detail">
     <button className={ui.btn+' '+ui.btnGhost+' mb-2 min-h-[30px] px-0 text-[12.5px] text-[#2e3191] hover:bg-transparent hover:text-[#2e3191]'} type="button" onClick={onBack}><ArrowLeft size={16}/> {backLabel}</button>
-    <div className={detailSection}>
-      {failure?<div className={ui.error} role="alert"><h1 className="text-[16px] font-medium">Unable to open proposal</h1><p className="mt-1">{failure}</p><button className={ui.btn+' '+ui.btnSecondary+' mt-2'} type="button" onClick={()=>setRetry(n=>n+1)}>Retry</button></div>:
-        <div className={ui.empty} role="status"><h1 className="text-[14px] font-medium text-[#495057]">Loading proposal...</h1><p>Fetching submission and review information.</p></div>}
-    </div>
+    {failure?<div className={detailSection}><div className={ui.error} role="alert"><h1 className="text-[16px] font-medium">Unable to open proposal</h1><p className="mt-1">{failure}</p><button className={ui.btn+' '+ui.btnSecondary+' mt-2'} type="button" onClick={()=>setRetry(n=>n+1)}>Retry</button></div></div>:<DetailSkeleton/>}
   </section>;
 }
 export function ProposalDetail(props:Props){return <DetailLoader key={props.id} {...props}/>;}

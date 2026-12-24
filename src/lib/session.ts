@@ -29,6 +29,7 @@ export class SessionStore {
   private checking: Promise<void> | null = null;
   private operating = false;
   private redirecting = false;
+  private redirectTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(private readonly auth: AuthPort, private readonly api: AdminApi) {}
 
@@ -46,6 +47,19 @@ export class SessionStore {
   private update(patch: Partial<GateState>) {
     this.state = { ...this.state, ...patch };
     for (const listener of this.listeners) listener();
+  }
+
+  private clearRedirectTimer() {
+    if (this.redirectTimer !== null) {
+      clearTimeout(this.redirectTimer);
+      this.redirectTimer = null;
+    }
+  }
+
+  private async loadRole() {
+    return this.api.accessRole
+      ? await this.api.accessRole()
+      : { isAdmin: await this.api.role(), isSuperAdmin: false };
   }
 
   start() {
@@ -74,9 +88,7 @@ export class SessionStore {
         this.update({ gate: 'signed-out', identity: null, superAdmin: false });
         return;
       }
-      const role = this.api.accessRole
-        ? await this.api.accessRole()
-        : { isAdmin: await this.api.role(), isSuperAdmin: false };
+      const role = await this.loadRole();
       if (current !== this.generation) return;
       if (role.isAdmin !== true) {
         this.update({ gate: 'denied', identity: user, superAdmin: false });
@@ -94,6 +106,7 @@ export class SessionStore {
     this.checking = null;
     this.operating = false;
     this.redirecting = false;
+    this.clearRedirectTimer();
     this.update({
       gate: 'expired',
       identity: null,
@@ -104,6 +117,7 @@ export class SessionStore {
   }
 
   resume() {
+    this.clearRedirectTimer();
     if (!this.redirecting) return;
     this.redirecting = false;
     this.operating = false;
@@ -115,9 +129,7 @@ export class SessionStore {
     if (this.state.gate !== 'authorized') return;
     const current = ++this.generation;
     try {
-      const role = this.api.accessRole
-        ? await this.api.accessRole()
-        : { isAdmin: await this.api.role(), isSuperAdmin: false };
+      const role = await this.loadRole();
       if (current !== this.generation) return;
       if (role.isAdmin !== true) {
         this.update({ gate: 'denied', superAdmin: false, notice: '' });
@@ -137,9 +149,15 @@ export class SessionStore {
     this.update({ busy: true, notice: '' });
     let redirected = false;
     try {
-      redirected = (await this.auth.signIn(provider)) === 'redirected';
-      if (redirected) this.redirecting = true;
-      else if (this.state.gate !== 'authorized') await this.verify();
+      redirected = await this.auth.signIn(provider);
+      if (redirected) {
+        this.redirecting = true;
+        this.clearRedirectTimer();
+        this.redirectTimer = setTimeout(() => {
+          this.redirectTimer = null;
+          if (this.redirecting) this.resume();
+        }, 8000);
+      } else if (this.state.gate !== 'authorized') await this.verify();
     } catch {
       this.update({ notice: 'Sign-in could not be started. Check your connection and retry.' });
     } finally {
@@ -154,6 +172,7 @@ export class SessionStore {
     if (this.operating) return;
     this.operating = true;
     this.redirecting = false;
+    this.clearRedirectTimer();
     ++this.generation;
     this.checking = null;
     this.update({ gate: 'signed-out', identity: null, superAdmin: false, notice: '', busy: true });

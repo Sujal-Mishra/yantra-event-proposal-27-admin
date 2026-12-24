@@ -6,6 +6,7 @@ import {errorMessage} from '@/lib/api';
 import {dateLabel,timeLabel} from '@/lib/time';
 import {sameBooking,type VenueBookingSnapshot,type VenueOptionsResult} from '@/lib/venueChange';
 import {ui} from '@/lib/ui';
+import {Skeleton} from '@/components/Skeleton';
 
 type Guard={dirty:boolean;busy:boolean};
 type Props={api:AdminApi; booking:VenueBookingSnapshot; onClose:()=>void; onMoved:(booking:VenueBookingSnapshot)=>void; onOpen:()=>void; onGuardChange:(guard:Guard)=>void;};
@@ -69,7 +70,14 @@ export function QuickVenueChange({api,booking,onClose,onMoved,onOpen,onGuardChan
         <div className="min-w-0"><small className="block text-[11px] leading-snug text-[#878a99]">Expected participants</small><strong className="mt-0.5 block break-words text-[12.5px] font-medium text-[#495057]">{booking.expected_capacity.toLocaleString('en-IN')}</strong></div>
       </div>
       <p className="flex items-start gap-2 rounded bg-[#e9eaf8] px-3 py-2.5 text-[12px] leading-normal text-[#252973]"><CheckCircle2 size={16} className="mt-0.5 shrink-0"/> Active rooms with enough seats, configured availability and no overlap.</p>
-      {loading&&<p role="status" className="text-[12.5px] text-[#878a99]">Checking available venues…</p>}
+      {loading&&<div className="grid gap-2" role="status" aria-label="Checking available venues">
+        <span className="sr-only">Checking available venues…</span>
+        {Array.from({length:3},(_,index)=><div key={index} className="flex items-start gap-2.5 rounded border border-[#e9ebec] bg-white p-3">
+          <Skeleton className="mt-0.5 h-4 w-4 rounded-full"/>
+          <div className="grid flex-1 gap-1.5"><Skeleton className="h-3 w-[45%]"/><Skeleton className="h-2.5 w-[35%]"/><Skeleton className="h-2.5 w-[55%]"/></div>
+          <Skeleton className="h-5 w-14 rounded"/>
+        </div>)}
+      </div>}
       {error&&<div className={ui.error+' flex flex-wrap items-center gap-2'} role="alert"><AlertTriangle size={16}/> {error}<button type="button" className={ui.btn+' '+ui.btnSecondary} disabled={busy} onClick={()=>setRevision(x=>x+1)}>Check again</button></div>}
       {result&&result.options.length>0&&<>
         <label className={ui.label}>Filter by venue, building or equipment<div className="relative flex items-center"><Search size={15} className="pointer-events-none absolute left-3 text-[#878a99]"/><input className={ui.input+' pl-9'} type="search" value={search} onChange={e=>{setSearch(e.target.value);setSelected('')}} disabled={busy} placeholder="e.g. projector"/></div></label>

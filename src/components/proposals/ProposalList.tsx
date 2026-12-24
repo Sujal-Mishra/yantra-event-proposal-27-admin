@@ -6,6 +6,7 @@ import { statusLabels, typeLabels } from '@/lib/contracts';
 import { errorMessage } from '@/lib/api';
 import { dateLabel, timeLabel, todayIST, upcomingCursor } from '@/lib/time';
 import { ui, statusBadge } from '@/lib/ui';
+import { SkeletonTable } from '@/components/Skeleton';
 
 interface ProposalListProps { api: AdminApi; onOpen: (id: string) => void; initialStatus?: Status; schedule?: boolean; refresh: number; scheduleAction?: React.ReactNode }
 type Sort = 'date:desc' | 'date:asc' | 'capacity:desc' | 'capacity:asc' | 'name:asc' | 'name:desc';
@@ -127,7 +128,7 @@ export function ProposalList({ api, onOpen, initialStatus, schedule = false, ref
           {clubError && <div className={ui.error + ' mt-3 flex flex-wrap items-center gap-2'} role="status"><AlertCircle size={16} className="shrink-0"/><span>Club options could not be loaded. Other filters still work.</span><button type="button" className={ui.btn + ' ' + ui.btnGhost} onClick={() => setClubRetry(value => value + 1)}>Retry club options</button></div>}
         </div>
 
-        {!list && !error && <div className={ui.loading} role="status">Loading {schedule ? 'schedule' : 'proposals'}...</div>}
+        {!list && !error && <div className="mt-3"><SkeletonTable rows={6} label={schedule ? 'Loading schedule' : 'Loading proposals'}/></div>}
         {!!error && <div className={ui.error + ' flex flex-wrap items-center gap-3'} role="alert"><AlertCircle size={20} className="shrink-0"/><div className="flex-1"><strong className="block text-[13px] font-medium">Could not load {schedule ? 'scheduled events' : 'proposals'}</strong><p className="mt-0.5 text-[12px]">{error}</p></div><button type="button" className={ui.btn + ' ' + ui.btnSecondary} onClick={() => setRetry(value => value + 1)}>Try again</button></div>}
         {list && <>
           <div className="mb-2.5 mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-[#eff2f7] pt-3" aria-live="polite">

@@ -22,6 +22,7 @@ export function App({auth,api,microsoftEnabled=false,preview=false}:{auth:AuthPo
  const [route,setRoute]=useState<WorkspaceRoute>(()=>typeof window==='undefined'?{view:'overview'}:readRoute());
  const [refresh,setRefresh]=useState(0),[detailRefresh,setDetailRefresh]=useState(0),[mobileNav,setMobileNav]=useState(false);
  const [sidebarCollapsed,setSidebarCollapsed]=useState(false);
+ const [isMobile,setIsMobile]=useState(false);
  const [quickSearch,setQuickSearch]=useState('');const [searchOpen,setSearchOpen]=useState(false);
  const {view,status:initialStatus,selected}=route;
  const routeRef=useRef(route);
@@ -64,6 +65,12 @@ export function App({auth,api,microsoftEnabled=false,preview=false}:{auth:AuthPo
  useEffect(()=>{
    if(gate!=='authorized'){setMobileNav(false);guard.current={dirty:false,busy:false};}
  },[gate]);
+ useEffect(()=>{
+   const query=window.matchMedia('(max-width: 820px)');
+   const update=()=>setIsMobile(query.matches);
+   update();query.addEventListener('change',update);
+   return()=>query.removeEventListener('change',update);
+ },[]);
  useEffect(()=>{
    if(gate==='authorized'&&!superAdmin&&routeRef.current.view==='access')updateRoute({view:'overview'});
  },[gate,superAdmin]);
@@ -118,7 +125,7 @@ export function App({auth,api,microsoftEnabled=false,preview=false}:{auth:AuthPo
   <div className="min-h-screen min-w-0 bg-[#f3f3f9]">
    <header className="topbar sticky top-0 z-20 flex min-h-[65px] items-center justify-between gap-4 border-b border-[#e9ebec] bg-white px-5 shadow-[0_1px_2px_rgba(56,65,74,0.06)] max-[820px]:min-h-[60px] max-[820px]:px-3">
     <div className="flex min-w-0 flex-1 items-center gap-1.5">
-     <button className="icon-button mobile-menu inline-grid h-[38px] w-[38px] shrink-0 place-items-center rounded-full border-0 bg-transparent text-[#495057] hover:bg-[#f3f6f9] hover:text-[#2e3191]" aria-label={mobileNav?'Close navigation':'Open navigation'} onClick={toggleSidebar} aria-expanded={mobileNav||!sidebarCollapsed} aria-controls="admin-navigation"><Menu size={20}/></button>
+     <button className="icon-button mobile-menu inline-grid h-[38px] w-[38px] shrink-0 place-items-center rounded-full border-0 bg-transparent text-[#495057] hover:bg-[#f3f6f9] hover:text-[#2e3191]" aria-label={mobileNav?'Close navigation':'Open navigation'} onClick={toggleSidebar} aria-expanded={isMobile?mobileNav:!sidebarCollapsed} aria-controls="admin-navigation"><Menu size={20}/></button>
      <div className="relative ml-1.5 hidden min-[821px]:flex w-[250px] max-w-full items-center max-[900px]:w-[200px]" onBlur={event=>{if(!event.currentTarget.contains(event.relatedTarget))setSearchOpen(false)}}>
       <Search size={16} aria-hidden="true" className="pointer-events-none absolute left-3 text-[#878a99]"/>
       <input type="search" value={quickSearch} aria-label="Search navigation" placeholder="Search..." autoComplete="off" className="h-[38px] w-full rounded border border-transparent bg-[#f3f6f9] pl-9 pr-3 text-[13px] text-[#212529] placeholder:text-[#878a99] focus:border-[#2e3191]/45 focus:bg-white focus:outline-none focus:ring-[3px] focus:ring-[#2e3191]/10" onFocus={()=>setSearchOpen(true)} onChange={event=>{setQuickSearch(event.target.value);setSearchOpen(true)}} onKeyDown={event=>{if(event.key==='Enter'&&searchMatches[0]){event.preventDefault();goFromSearch(searchMatches[0].view)}}}/>

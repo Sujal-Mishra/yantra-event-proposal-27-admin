@@ -6,6 +6,7 @@ import { statusLabels, typeLabels } from '@/lib/contracts';
 import { dateLabel, timeLabel, upcomingCursor } from '@/lib/time';
 import { errorMessage } from '@/lib/api';
 import { ui } from '@/lib/ui';
+import { DashboardSkeleton } from '@/components/Skeleton';
 
 interface DashboardProps {
   api: AdminApi;
@@ -88,7 +89,7 @@ export function Dashboard({ api, onOpen, onBrowse, onSchedule, refresh }: Dashbo
         </div>
       </header>
 
-      {state.kind === 'loading' && <div className={ui.card + ' ' + ui.loading} role="status">Loading proposal overview...</div>}
+      {state.kind === 'loading' && <DashboardSkeleton/>}
       {state.kind === 'error' && <div className={ui.card + ' ' + ui.error + ' flex flex-wrap items-center gap-3 p-5'} role="alert">
         <AlertCircle size={20} className="shrink-0"/>
         <div className="flex-1"><strong className="block text-[13px] font-medium">Could not load the overview</strong><p className="mt-0.5 text-[12px]">{state.message}</p></div>

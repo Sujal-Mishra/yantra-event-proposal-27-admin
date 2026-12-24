@@ -6,6 +6,7 @@ import { errorMessage } from '@/lib/api';
 import { dateLabel, istInput, timeLabel, todayIST } from '@/lib/time';
 import type { ScheduleSuggestion, SuggestionParams, SuggestionResult } from '@/lib/schedulingSuggestions';
 import { ui } from '@/lib/ui';
+import { Skeleton } from '@/components/Skeleton';
 
 interface Props {
   proposal: Pick<Proposal, 'id' | 'start_at' | 'end_at' | 'expected_capacity'>;
@@ -58,7 +59,12 @@ export function SchedulingSuggestions({ proposal, load, onSelect, disabled = fal
       <CalendarSearch size={15} aria-hidden="true"/>{loading ? 'Checking availability…' : 'Find available slots'}
     </button>
     {error && <div className={ui.error} role="alert">{error}</div>}
-    {loading && <p className="text-[12px] text-[#878a99]" role="status">Checking room capacity, availability and approved bookings…</p>}
+    {loading && <div className="grid gap-2" role="status" aria-label="Checking available slots">
+        <span className="sr-only">Checking room capacity, availability and approved bookings…</span>
+        {Array.from({length:2},(_,index)=><div key={index} className="grid gap-1.5 rounded border border-[#e9ebec] bg-white p-2.5">
+          <Skeleton className="h-3 w-[45%]"/><Skeleton className="h-2.5 w-[55%]"/><Skeleton className="h-2.5 w-[65%]"/><Skeleton className="h-8 w-full rounded"/>
+        </div>)}
+      </div>}
     {result && <>
       {result.suggestions.length === 0 ? <div className="rounded border border-[#e9ebec] bg-white p-3" role="status">
         <strong className="block text-[12.5px] font-medium text-[#495057]">No suitable slots found</strong><p className="mt-1 text-[11.5px] leading-normal text-[#878a99]">No registered, active venue has both enough capacity and a free confirmed availability window. Try another date or review venue availability.</p>

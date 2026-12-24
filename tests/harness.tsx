@@ -22,7 +22,7 @@ if(search.get('venueDirectory')==='demo'){
 
 
 const identity={name:'Demo Organizer',email:'organizer@example.invalid'};
-const auth:AuthPort={session:async()=>active?identity:null,signIn:async()=>{active=true},signOut:async()=>{active=false},token:async()=>{if(!active)throw new Error('No fixture session');return 'synthetic-token'}};
+const auth:AuthPort={session:async()=>active?identity:null,signIn:async()=>{active=true;return false},signOut:async()=>{active=false},token:async()=>{if(!active)throw new Error('No fixture session');return 'synthetic-token'}};
 const titles=['Neural Buildathon','Robotics Arena','Signal & Circuit','Design Systems Lab','Cloud Quest','The Algorithm Sprint','Data Stories','Build for Good','Secure by Design','Mars Mission Lab','Open Source Evening','Product Design Studio','Hardware Hack','Code Relay','Future of AI','Systems Thinking','Web Performance Lab','Logic & Language'];
 const clubs=['Robotics & Systems','Digital Design Society','Computing Forum','Data Lab','Cyber Guild','Innovation Circle'];
 const types:EventType[]=['hackathon','tech_competition','workshop','tech_talk'];

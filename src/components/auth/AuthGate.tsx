@@ -5,6 +5,7 @@ import { Brand } from '@/components/Brand';
 import type { Provider } from '@/lib/contracts';
 import type { GateState } from '@/lib/session';
 import { ui } from '@/lib/ui';
+import { Skeleton } from '@/components/Skeleton';
 
 function GoogleMark() {
   return (
@@ -105,9 +106,10 @@ export function AuthGate({ state, microsoftEnabled, onSignIn, onSignOut, onRetry
       <p className="mx-auto min-h-[3.2em] max-w-[46ch] text-center text-[14px] leading-relaxed text-[#878a99]">{description}</p>
 
       {gate === 'checking' && (
-        <div className="grid gap-2.5 rounded border border-[#e9ebec] bg-[#f3f6f9] p-4 text-center text-[13px] leading-relaxed text-[#495057]" role="status">
-          <div className="h-1.5 overflow-hidden rounded bg-[#e9eaf8]" aria-hidden="true"><span className="block h-full w-2/5 animate-pulse rounded bg-[#2e3191]" /></div>
-          <span>Restoring your session and verifying privileges…</span>
+        <div className="grid gap-3 rounded border border-[#e9ebec] bg-[#f3f6f9] p-4" role="status" aria-label="Restoring your session">
+          <span className="sr-only">Restoring your session and verifying privileges…</span>
+          <div className="grid gap-2" aria-hidden="true"><Skeleton className="mx-auto h-2.5 w-2/3" /><Skeleton className="mx-auto h-2.5 w-1/2" /></div>
+          <div className="mx-auto h-[38px] w-full max-w-[260px] animate-pulse rounded border border-[#e9ebec] bg-[#e9eaf8]" aria-hidden="true" />
         </div>
       )}
 
