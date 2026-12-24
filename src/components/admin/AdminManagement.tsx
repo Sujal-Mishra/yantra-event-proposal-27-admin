@@ -3,6 +3,7 @@ import {useEffect,useRef,useState} from 'react';
 import {RefreshCw,ShieldCheck,UserPlus,UserRoundX} from 'lucide-react';
 import type {AccessOverview,AdminApi} from '@/lib/contracts';
 import {errorMessage} from '@/lib/api';
+import {ui} from '@/lib/ui';
 
 export function AdminManagement({api,onGuardChange}:{api:AdminApi;onGuardChange:(value:{dirty:boolean;busy:boolean})=>void}){
  const [data,setData]=useState<AccessOverview|null>(null),[email,setEmail]=useState(''),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
@@ -28,22 +29,28 @@ export function AdminManagement({api,onGuardChange}:{api:AdminApi;onGuardChange:
    }catch(e){setError(errorMessage(e))}
    finally{operation.current=false;setBusy(false)}
  }
- return <section className="access-management">
-   <div className="page-head"><div><div className="eyebrow">SUPER ADMIN</div><h1>Admin access</h1><p>Manage who can review proposals and see private event data.</p></div><button type="button" className="button button-secondary" disabled={busy||loading} onClick={()=>void refresh()}><RefreshCw size={17}/> Refresh</button></div>
-   <div className="access-panel">
-     <h2>Grant access</h2><p>Enter a verified VIT student or faculty email. The person can sign in using that account; no password is created here.</p>
-     <form onSubmit={e=>{e.preventDefault();void update(email,true)}} className="access-form"><label htmlFor="admin-email">Institutional email<input id="admin-email" type="email" placeholder="name@vit.ac.in" required value={email} onChange={e=>setEmail(e.target.value)} disabled={busy}/></label><button type="submit" className="button button-primary" disabled={busy||loading||!data||!email.trim()}><UserPlus size={18}/> Grant admin access</button></form>
-     {error&&<p className="auth-error" role="alert">{error}</p>}{notice&&<p role="status" className="access-notice">{notice}</p>}
+ return <section className="grid gap-4">
+   <div className={ui.pageHeading}>
+     <div><h1 className={ui.pageTitle}>Admin access</h1><p className={ui.pageSub}>Manage who can review proposals and view private event data.</p></div>
+     <button type="button" className={ui.btn+' '+ui.btnSecondary} disabled={busy||loading} onClick={()=>void refresh()}><RefreshCw size={14}/> Refresh</button>
    </div>
-   <div className="access-panel"><h2>Authorized accounts</h2><p>Super Admins are protected. Ordinary administrator permissions can be revoked.</p>
-     {loading&&<p role="status">Loading access records…</p>}
-     {data&&<div className="access-rows">
-       {data.superAdmins.map(target=><div key={target} className="access-row"><div><strong>{target}</strong><small><ShieldCheck size={15}/> Super Admin · Protected</small></div></div>)}
-       {data.grants.map(grant=><div key={grant.email} className="access-row"><div><strong>{grant.email}</strong><small>{grant.active?'Admin · Active':'Revoked'} · {new Date(grant.updated_at).toLocaleDateString('en-GB',{timeZone:'Asia/Kolkata'})}</small></div><button type="button" className="button button-secondary" disabled={busy||loading} onClick={()=>void update(grant.email,!grant.active)}>{grant.active?<><UserRoundX size={16}/> Revoke</>:<><UserPlus size={16}/> Restore</>}</button></div>)}
+   <div className={ui.card+' p-5 max-[820px]:p-4'}>
+     <h2 className={ui.panelTitle}>Grant access</h2><p className={ui.panelSub+' mb-3'}>Enter a verified VIT email. No password is created here.</p>
+     <form onSubmit={e=>{e.preventDefault();void update(email,true)}} className="flex flex-wrap items-end gap-2.5">
+       <label htmlFor="admin-email" className={ui.label+' min-w-[min(100%,260px)] flex-1'}>Institutional email<input id="admin-email" type="email" placeholder="name@vit.ac.in" required value={email} onChange={e=>setEmail(e.target.value)} disabled={busy} className={ui.input}/></label>
+       <button type="submit" className={ui.btn+' '+ui.btnPrimary+' max-[820px]:w-auto'} disabled={busy||loading||!data||!email.trim()}><UserPlus size={15}/> Grant admin access</button>
+     </form>
+     {error&&<p className={ui.error+' mt-3'} role="alert">{error}</p>}{notice&&<p role="status" className="mt-3 text-[12.5px] text-[#242873]">{notice}</p>}
+   </div>
+   <div className={ui.card+' p-5 max-[820px]:p-4'}><h2 className={ui.panelTitle}>Authorized accounts</h2><p className={ui.panelSub+' mb-3'}>Super Admins are protected.</p>
+     {loading&&<p role="status" className="text-[12.5px] text-[#878a99]">Loading access records…</p>}
+     {data&&<div>
+       {data.superAdmins.map(target=><div key={target} className="flex flex-wrap items-center justify-between gap-3 border-t border-[#e9ebec] py-2.5 [overflow-wrap:anywhere]"><div><strong className="block text-[12.5px] font-medium text-[#495057]">{target}</strong><small className="mt-0.5 flex items-center gap-1.5 text-[11.5px] text-[#878a99]"><ShieldCheck size={14} className="text-[#2e3191]"/> Super Admin · Protected</small></div></div>)}
+       {data.grants.map(grant=><div key={grant.email} className="flex flex-wrap items-center justify-between gap-3 border-t border-[#e9ebec] py-2.5 [overflow-wrap:anywhere]"><div><strong className="block text-[12.5px] font-medium text-[#495057]">{grant.email}</strong><small className="mt-0.5 block text-[11.5px] text-[#878a99]">{grant.active?'Admin · Active':'Revoked'} · {new Date(grant.updated_at).toLocaleDateString('en-GB',{timeZone:'Asia/Kolkata'})}</small></div><button type="button" className={ui.btn+' '+ui.btnSecondary} disabled={busy||loading} onClick={()=>void update(grant.email,!grant.active)}>{grant.active?<><UserRoundX size={15}/> Revoke</>:<><UserPlus size={15}/> Restore</>}</button></div>)}
      </div>}
    </div>
-   <div className="access-panel"><h2>Recent access changes</h2><p>Every grant and revocation records who performed it.</p>{data&&data.history.length===0&&<p>No changes recorded yet.</p>}
-    {data?.history.map(event=><div className="access-row" key={event.id}><div><strong>{event.action==='granted'?'Granted':'Revoked'}: {event.target_email}</strong><small>By {event.actor_email} · {new Date(event.created_at).toLocaleString('en-GB',{timeZone:'Asia/Kolkata'})} IST</small></div></div>)}
+   <div className={ui.card+' p-5 max-[820px]:p-4'}><h2 className={ui.panelTitle}>Recent changes</h2><p className={ui.panelSub+' mb-3'}>Who granted or revoked access.</p>{data&&data.history.length===0&&<p className="text-[12.5px] text-[#878a99]">No changes recorded yet.</p>}
+    {data?.history.map(event=><div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#e9ebec] py-2.5 [overflow-wrap:anywhere]" key={event.id}><div><strong className="block text-[12.5px] font-medium text-[#495057]">{event.action==='granted'?'Granted':'Revoked'}: {event.target_email}</strong><small className="mt-0.5 block text-[11.5px] text-[#878a99]">By {event.actor_email} · {new Date(event.created_at).toLocaleString('en-GB',{timeZone:'Asia/Kolkata'})} IST</small></div></div>)}
    </div>
  </section>
 }

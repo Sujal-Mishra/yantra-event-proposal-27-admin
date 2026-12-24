@@ -2,10 +2,11 @@
 import {SchedulingSuggestions} from '@/components/proposals/SchedulingSuggestions';
 import type {ScheduleSuggestion} from '@/lib/schedulingSuggestions';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { AlertTriangle, ArrowLeft, CalendarClock, Check, ChevronDown, ClipboardList, Download, FileText, History, ImageOff, MapPin, Star, Users } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Check, ChevronDown, Download, ImageOff } from 'lucide-react';
 import { ApiError, errorMessage, venueClashes } from '@/lib/api';
 import { statusLabels, typeLabels, type AdminApi, type Audit, type Conflict, type LogisticsUpdate, type Proposal, type ProposalDocument, type Status, type StatusUpdate } from '@/lib/contracts';
 import { dateLabel, inputToIso, istInput, money, timeLabel } from '@/lib/time';
+import { ui, statusBadge } from '@/lib/ui';
 
 type Props = { api: AdminApi; id: string; onBack: () => void; onChanged: () => void; onGuardChange:(value:{dirty:boolean;busy:boolean})=>void; backLabel:string };
 type Mutation = { kind: 'decision'; body: StatusUpdate } | { kind: 'logistics'; body: LogisticsUpdate } | { kind: 'featured'; rank: number | null };
@@ -20,24 +21,24 @@ const detailLabels: Record<string,string> = {
   faqs: 'Frequently asked questions', team_size: 'Team size', workshop_outcome: 'Workshop outcome',
   workshop_type: 'Workshop type', speaker_name: 'Speaker name',
 };
-function label(key:string) {
-  return detailLabels[key] ?? key.replace(/[_-]/g,' ').replace(/^./,c=>c.toUpperCase());
-}
+function label(key:string) { return detailLabels[key] ?? key.replace(/[_-]/g,' ').replace(/^./,c=>c.toUpperCase()); }
 function displayMoment(value:string) { return dateLabel(value) + ', ' + timeLabel(value) + ' IST'; }
-function statusText(value:unknown) {
-  return typeof value==='string' && Object.prototype.hasOwnProperty.call(statusLabels,value) ? statusLabels[value as Status] : null;
-}
+function statusText(value:unknown) { return typeof value==='string' && Object.prototype.hasOwnProperty.call(statusLabels,value) ? statusLabels[value as Status] : null; }
 function displayValue(value:unknown):ReactNode {
-  if(value === null || value === undefined || value === '') return <span className="muted">Not provided</span>;
+  if(value === null || value === undefined || value === '') return <span className="text-[#878a99]">Not provided</span>;
   if(typeof value === 'boolean') return value?'Yes':'No';
   if(typeof value === 'string' || typeof value === 'number') return String(value);
-  if(Array.isArray(value))return value.length ? <ul className="detail-field-value">{value.map((v,i)=><li key={i}>{displayValue(v)}</li>)}</ul> : <span className="muted">Not provided</span>;
-  if(typeof value === 'object')return <dl className="detail-field-value">{Object.entries(value).map(([key,v])=><div key={key}><dt>{label(key)}</dt><dd>{displayValue(v)}</dd></div>)}</dl>;
+  if(Array.isArray(value)) return value.length ? <ul className="m-0 whitespace-pre-wrap pl-4 text-[13px] leading-relaxed text-[#495057]">{value.map((v,i)=><li key={i}>{displayValue(v)}</li>)}</ul> : <span className="text-[#878a99]">Not provided</span>;
+  if(typeof value === 'object') return <dl className="m-0 grid gap-1 whitespace-pre-wrap text-[13px] leading-relaxed text-[#495057]">{Object.entries(value).map(([key,v])=><div key={key}><dt className="text-[11.5px] text-[#878a99]">{label(key)}</dt><dd className="m-0">{displayValue(v)}</dd></div>)}</dl>;
   return String(value);
 }
 function Field({name,children}:{name:string; children:ReactNode}) {
-  return <div><dt>{name}</dt><dd>{children}</dd></div>;
+  return <div className="min-w-0 [overflow-wrap:anywhere]"><dt className="mb-0.5 text-[11.5px] font-medium leading-snug text-[#878a99]">{name}</dt><dd className="m-0 whitespace-pre-wrap text-[13px] leading-relaxed text-[#495057] [overflow-wrap:anywhere]">{children}</dd></div>;
 }
+const detailSection = 'rounded bg-white p-5 shadow-[0_1px_2px_rgba(56,65,74,0.15)] max-[820px]:p-4';
+const detailGrid = 'mt-3 grid grid-cols-2 gap-x-[18px] gap-y-3.5 max-[820px]:gap-3 max-[540px]:grid-cols-1';
+const panelHead = 'flex flex-wrap items-center justify-between gap-3 border-b border-[#e9ebec] pb-3 mb-4';
+
 function Logo({api,proposal}:{api:AdminApi;proposal:Proposal}) {
   const [url,setUrl]=useState<string|null>(null);
   const [failed,setFailed]=useState(false);
@@ -52,18 +53,18 @@ function Logo({api,proposal}:{api:AdminApi;proposal:Proposal}) {
     }).catch(()=>{if(!controller.signal.aborted)setFailed(true);});
     return ()=>{controller.abort();if(localUrl)URL.revokeObjectURL(localUrl);};
   },[api,proposal.id,proposal.logo_url]);
-  return <div className="proposal-logo">
-    {url&&!failed?<img src={url} alt={proposal.event_title+' logo'} onError={()=>setFailed(true)}/>:
+  return <div className="proposal-logo grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded border border-[#e9ebec] bg-[#f3f6f9] p-2 text-[#2e3191] max-[540px]:h-[54px] max-[540px]:w-[54px]">
+    {url&&!failed?<img className="h-full w-full object-contain" src={url} alt={proposal.event_title+' logo'} onError={()=>setFailed(true)}/>:
     <span title={proposal.logo_url?failed?'Logo unavailable':'Loading logo':'No logo submitted'} aria-label={proposal.logo_url?failed?'Logo unavailable':'Loading logo':'No logo submitted'}><ImageOff size={24}/></span>}
   </div>;
 }
-function StatusBadge({status}:{status:Status}) { return <span className={'status-badge status-'+status}>{statusLabels[status]}</span>; }
+function StatusBadge({status}:{status:Status}) { return <span className={'status-badge inline-flex items-center rounded px-2 py-1 text-[11px] font-medium leading-tight whitespace-nowrap '+(statusBadge[status]||'bg-[#f3f6f9] text-[#495057]')}>{statusLabels[status]}</span>; }
 function HistoryValue({value}:{value:unknown}) {
   if(!value||typeof value!=='object'||Array.isArray(value))return <>{displayValue(value)}</>;
   const entries=Object.entries(value);
-  if(!entries.length)return <span className="muted">No previous value</span>;
-  return <dl className="history-changes">
-    {entries.map(([key,val])=><div key={key}><dt>{label(key)}</dt><dd>{key==='status'?statusText(val)??displayValue(val):key.endsWith('_at')&&typeof val==='string'?displayMoment(val):displayValue(val)}</dd></div>)}
+  if(!entries.length)return <span className="text-[#878a99]">No previous value</span>;
+  return <dl className="history-changes m-0 grid gap-1 border-0 bg-transparent p-0 text-[11.5px] [overflow-wrap:anywhere]">
+    {entries.map(([key,val])=><div key={key}><dt className="text-[11px] font-medium text-[#878a99]">{label(key)}</dt><dd className="m-0 mb-1.5 text-[#495057]">{key==='status'?statusText(val)??displayValue(val):key.endsWith('_at')&&typeof val==='string'?displayMoment(val):displayValue(val)}</dd></div>)}
   </dl>;
 }
 function AuditHistory({api,id,revision}:{api:AdminApi;id:string;revision:number}) {
@@ -78,16 +79,16 @@ function AuditHistory({api,id,revision}:{api:AdminApi;id:string;revision:number}
     }).catch(err=>{if(!controller.signal.aborted)setError(errorMessage(err));});
     return ()=>controller.abort();
   },[api,id,revision,attempt]);
-  return <section className="panel detail-section" aria-labelledby="audit-heading">
-    <header className="panel-header"><div><p className="eyebrow">Activity log</p><h2 id="audit-heading"><History size={19}/> Audit history</h2></div></header>
-    {error?<div className="error-state" role="alert">{error} <button type="button" className="button button-secondary" onClick={()=>setAttempt(n=>n+1)}>Retry history</button></div>:
-      !items?<p className="muted" role="status">Loading activity...</p>:
-      items.length===0?<p className="muted">No recorded activity yet.</p>:
-      <ol className="history-list">{items.map(item=><li className="history-item" key={item.id}>
-        <strong>{actionLabels[item.action]??label(item.action)}</strong>
-        <div className="history-meta"><span>{item.actor_email}</span><time dateTime={item.created_at}>{displayMoment(item.created_at)}</time></div>
-        <details><summary>View change details <ChevronDown size={14}/></summary>
-          <div className="history-changes"><div><h4>Before</h4><HistoryValue value={item.from_value}/></div><div><h4>After</h4><HistoryValue value={item.to_value}/></div></div>
+  return <section className={detailSection} aria-labelledby="audit-heading">
+    <header className={panelHead}><h2 id="audit-heading" className={ui.panelTitle}>Audit history</h2></header>
+    {error?<div className={ui.error+' flex flex-wrap items-center gap-2'} role="alert">{error} <button type="button" className={ui.btn+' '+ui.btnSecondary} onClick={()=>setAttempt(n=>n+1)}>Retry history</button></div>:
+      !items?<p className="text-[12.5px] text-[#878a99]" role="status">Loading activity...</p>:
+      items.length===0?<p className="text-[12.5px] text-[#878a99]">No recorded activity yet.</p>:
+      <ol className="m-0 grid list-none p-0">{items.map(item=><li className="history-item border-b border-[#e9ebec] py-3 text-[12.5px] leading-normal [overflow-wrap:anywhere] last:border-0 last:pb-0" key={item.id}>
+        <strong className="font-medium text-[#495057]">{actionLabels[item.action]??label(item.action)}</strong>
+        <div className="mt-0.5 flex flex-wrap items-center justify-between gap-1 text-[11px] text-[#878a99]"><span>{item.actor_email}</span><time dateTime={item.created_at}>{displayMoment(item.created_at)}</time></div>
+        <details className="mt-1.5"><summary className="cursor-pointer text-[11.5px] font-medium text-[#2e3191]">View change details <ChevronDown size={13} className="inline"/></summary>
+          <div className="history-changes mt-2 grid grid-cols-2 gap-3 rounded border border-[#e9ebec] bg-[#f9fbfc] p-2.5 max-[540px]:grid-cols-1"><div><h4 className="mb-1.5 text-[11px] font-medium uppercase tracking-wide text-[#878a99]">Before</h4><HistoryValue value={item.from_value}/></div><div><h4 className="mb-1.5 text-[11px] font-medium uppercase tracking-wide text-[#878a99]">After</h4><HistoryValue value={item.to_value}/></div></div>
         </details>
       </li>)}</ol>}
   </section>;
@@ -101,9 +102,7 @@ function Attachments({api,id}:{api:AdminApi;id:string}) {
   useEffect(()=>{
     const controller=new AbortController();
     setDocuments(null);setError('');
-    api.documents(id,controller.signal).then(items=>{
-      if(!controller.signal.aborted)setDocuments(items);
-    }).catch(err=>{if(!controller.signal.aborted)setError(errorMessage(err));});
+    api.documents(id,controller.signal).then(items=>{if(!controller.signal.aborted)setDocuments(items);}).catch(err=>{if(!controller.signal.aborted)setError(errorMessage(err));});
     return()=>{controller.abort();downloadController.current?.abort();};
   },[api,id,retry]);
   async function download(item:ProposalDocument){
@@ -118,14 +117,14 @@ function Attachments({api,id}:{api:AdminApi;id:string}) {
     }catch(err){if(!controller.signal.aborted)setError(errorMessage(err));}
     finally{downloadController.current=null;if(!controller.signal.aborted)setDownloading(null);}
   }
-  return <section className="panel detail-section" aria-labelledby="attachments-title">
-    <header className="panel-header"><div><p className="eyebrow">Submission files</p><h2 id="attachments-title"><FileText size={19}/> Attachments</h2></div></header>
-    {error&&<div role="alert" className="error-state">{error} <button type="button" className="button button-secondary" onClick={()=>setRetry(x=>x+1)}>Retry attachments</button></div>}
-    {!documents&&!error&&<p className="muted" role="status">Loading attachments...</p>}
-    {documents?.length===0&&<p className="muted">No attachments submitted.</p>}
-    {documents&&documents.length>0&&<ul className="attachment-list">{documents.map(item=><li key={item.kind}>
-      <div><strong>{item.kind==='budget'?'Budget document':'Event description'}</strong><span className="muted">{item.file_name}</span></div>
-      <button type="button" className="button button-secondary" disabled={downloading!==null} onClick={()=>void download(item)}><Download size={16}/>{downloading===item.kind?'Downloading…':'Download'}</button>
+  return <section className={detailSection} aria-labelledby="attachments-title">
+    <header className={panelHead}><h2 id="attachments-title" className={ui.panelTitle}>Attachments</h2></header>
+    {error&&<div role="alert" className={ui.error+' flex flex-wrap items-center gap-2'}>{error} <button type="button" className={ui.btn+' '+ui.btnSecondary} onClick={()=>setRetry(x=>x+1)}>Retry attachments</button></div>}
+    {!documents&&!error&&<p className="text-[12.5px] text-[#878a99]" role="status">Loading attachments...</p>}
+    {documents?.length===0&&<p className="text-[12.5px] text-[#878a99]">No attachments submitted.</p>}
+    {documents&&documents.length>0&&<ul className="m-0 grid list-none gap-2 p-0">{documents.map(item=><li key={item.kind} className="flex items-center justify-between gap-2.5 rounded border border-[#e9ebec] bg-[#f9fbfc] px-3 py-2.5 max-[540px]:flex-col max-[540px]:items-stretch">
+      <div className="grid min-w-0 gap-0.5 [overflow-wrap:anywhere]"><strong className="text-[12.5px] font-medium text-[#495057]">{item.kind==='budget'?'Budget document':'Event description'}</strong><span className="text-[11.5px] text-[#878a99]">{item.file_name}</span></div>
+      <button type="button" className={ui.btn+' '+ui.btnSecondary+' min-h-[30px] text-[12px] max-[540px]:w-full'} disabled={downloading!==null} onClick={()=>void download(item)}><Download size={15}/>{downloading===item.kind?'Downloading…':'Download'}</button>
     </li>)}</ul>}
   </section>;
 }
@@ -133,10 +132,10 @@ function SubmittedFields({proposal}:{proposal:Proposal}) {
   const eligible=[proposal.eligibility_first_year?'1st year':null,proposal.eligibility_second_year?'2nd year':null,proposal.eligibility_third_year?'3rd year':null,proposal.eligibility_fourth_year?'4th year':null].filter(Boolean);
   const details=proposal.details&&typeof proposal.details==='object'&&!Array.isArray(proposal.details)?Object.entries(proposal.details):[];
   return <>
-    <section className="panel detail-section">
-      <header className="panel-header"><div><p className="eyebrow">Submission</p><h2><FileText size={19}/> Event overview</h2></div><span className="muted">Read-only details</span></header>
-      <p className="detail-description">{proposal.description||'No description provided.'}</p>
-      <dl className="detail-list">
+    <section className={detailSection}>
+      <header className={panelHead}><h2 className={ui.panelTitle}>Event overview</h2></header>
+      <p className="mb-1 whitespace-pre-wrap text-[13px] leading-relaxed text-[#495057] [overflow-wrap:anywhere]">{proposal.description||'No description provided.'}</p>
+      <dl className={detailGrid}>
         <Field name="Event type">{typeLabels[proposal.type]??proposal.type}</Field>
         <Field name="Organizing club / chapter">{displayValue(proposal.cc_name)}</Field>
         <Field name="Collaborating organization">{displayValue(proposal.collaborating_cc)}</Field>
@@ -147,12 +146,12 @@ function SubmittedFields({proposal}:{proposal:Proposal}) {
         {proposal.previously_organized!=null&&<Field name="Previously organized">{displayValue(proposal.previously_organized)}</Field>}
         <Field name="Eligible years">{eligible.length?eligible.join(', '):'Not specified'}</Field>
       </dl>
-      <h3 className="detail-subheading">Event-specific information</h3>
-      {details.length?<dl className="detail-list">{details.map(([key,value])=><Field key={key} name={label(key)}>{displayValue(value)}</Field>)}</dl>:<p className="muted">No additional event details submitted.</p>}
+      <h3 className="mb-1 mt-[18px] border-t border-[#e9ebec] pt-3.5 text-[13.5px] font-medium text-[#495057]">Event-specific information</h3>
+      {details.length?<dl className={detailGrid+' mt-0'}>{details.map(([key,value])=><Field key={key} name={label(key)}>{displayValue(value)}</Field>)}</dl>:<p className="text-[12.5px] text-[#878a99]">No additional event details submitted.</p>}
     </section>
-    <section className="panel detail-section">
-      <header className="panel-header"><div><p className="eyebrow">Planning</p><h2><CalendarClock size={19}/> Schedule & resources</h2></div><span className="muted">All times IST</span></header>
-      <dl className="detail-list">
+    <section className={detailSection}>
+      <header className={panelHead}><h2 className={ui.panelTitle}>Schedule &amp; resources</h2><span className="text-[11.5px] text-[#878a99]">Times in IST</span></header>
+      <dl className={detailGrid}>
         <Field name="Preferred venue">{displayValue(proposal.preferred_venue)}</Field>
         <Field name="Expected capacity">{displayValue(proposal.expected_capacity)}</Field>
         <Field name="Start">{displayMoment(proposal.start_at)}</Field>
@@ -170,9 +169,9 @@ function SubmittedFields({proposal}:{proposal:Proposal}) {
         {proposal.event_open_for!=null&&<Field name="Open to">{label(proposal.event_open_for)}</Field>}
       </dl>
     </section>
-    <section className="panel detail-section">
-      <header className="panel-header"><div><p className="eyebrow">Private contact information</p><h2><Users size={19}/> Organizer & submission</h2></div></header>
-      <dl className="detail-list">
+    <section className={detailSection}>
+      <header className={panelHead}><h2 className={ui.panelTitle}>Organizer &amp; submission</h2></header>
+      <dl className={detailGrid}>
         <Field name="Point of contact">{displayValue(proposal.poc_name)}</Field>
         <Field name="Registration number">{displayValue(proposal.poc_registration_number)}</Field>
         <Field name="Contact number">{displayValue(proposal.poc_contact)}</Field>
@@ -180,22 +179,19 @@ function SubmittedFields({proposal}:{proposal:Proposal}) {
         <Field name="Submitted by">{displayValue(proposal.submitted_by_email)}</Field>
         <Field name="Submitted on">{displayMoment(proposal.created_at)}</Field>
         <Field name="Last updated">{displayMoment(proposal.updated_at)}</Field>
-        <Field name="Proposal ID">{proposal.id}</Field>
-        <Field name="Submitter ID">{proposal.submitted_by_user_id}</Field>
       </dl>
     </section>
   </>;
 }
 function ConflictBox({state,confirmed,setConfirmed,onCancel,onOverride,busy}:{state:ConflictState;confirmed:boolean;setConfirmed:(value:boolean)=>void;onCancel:()=>void;onOverride:()=>void;busy:boolean}) {
-  return <div className="conflict-box" role="alert">
-    <h3><AlertTriangle size={19}/> Venue conflict detected</h3>
-    <p>The selected time overlaps {state.clashes.length===1?'an approved event':'approved events'} at this venue.</p>
-    <ul className="conflict-list">{state.clashes.map(clash=><li key={clash.id}><strong>{clash.event_title}</strong><span>{displayMoment(clash.start_at)} to {displayMoment(clash.end_at)}</span></li>)}</ul>
-    <p>Adjust the schedule or explicitly override this conflict. An override can leave events booked in the same venue at the same time.</p>
-    <label className="confirmation-check"><input type="checkbox" checked={confirmed} disabled={busy} onChange={e=>setConfirmed(e.target.checked)}/> I confirm this venue conflict override.</label>
-    <div className="button-row">
-      <button type="button" className="button button-secondary" disabled={busy} onClick={onCancel}>Cancel override</button>
-      <button type="button" className="button button-danger" disabled={busy||!confirmed} onClick={onOverride}>{busy?'Saving...':state.pending.kind==='decision'?'Override and approve':'Override and save logistics'}</button>
+  return <div className="conflict-box rounded border border-[#fce3b7] bg-[#fef4e4] p-3 text-[12.5px] leading-normal text-[#b58535]" role="alert">
+    <h3 className="mb-1.5 flex items-center gap-1.5 text-[13.5px] font-medium text-[#9f7428]"><AlertTriangle size={17}/> Venue conflict detected</h3>
+    <p>Another approved event uses this venue at the same time.</p>
+    <ul className="my-2 grid list-disc gap-1 pl-4 text-[12px]">{state.clashes.map(clash=><li key={clash.id}><strong className="block font-medium">{clash.event_title}</strong><span>{displayMoment(clash.start_at)} to {displayMoment(clash.end_at)}</span></li>)}</ul>
+    <label className="mt-3 flex items-start gap-2 text-[12px] leading-normal"><input type="checkbox" className="mt-0.5 shrink-0" checked={confirmed} disabled={busy} onChange={e=>setConfirmed(e.target.checked)}/> I confirm this venue conflict override.</label>
+    <div className="mt-3 flex flex-wrap items-center gap-2">
+      <button type="button" className={ui.btn+' '+ui.btnSecondary+' flex-1'} disabled={busy} onClick={onCancel}>Cancel override</button>
+      <button type="button" className={ui.btn+' '+ui.btnDanger+' flex-1'} disabled={busy||!confirmed} onClick={onOverride}>{busy?'Saving...':state.pending.kind==='decision'?'Override and approve':'Override and save logistics'}</button>
     </div>
   </div>;
 }
@@ -282,7 +278,6 @@ function LoadedDetail({api,proposal:initial,onBack,onChanged,onGuardChange,backL
     resetMessage();
     try{
       if(!venue.trim())throw new Error('Enter a venue.');
-      // Preserve exact original timestamps when that individual input is unchanged.
       const startAt=chosenSuggestion&&start===istInput(chosenSuggestion.start_at)?chosenSuggestion.start_at:start===istInput(proposal.start_at)?proposal.start_at:inputToIso(start);
       const endAt=chosenSuggestion&&end===istInput(chosenSuggestion.end_at)?chosenSuggestion.end_at:end===istInput(proposal.end_at)?proposal.end_at:inputToIso(end);
       if(Date.parse(startAt)>=Date.parse(endAt))throw new Error('The end time must be after the start time.');
@@ -299,70 +294,66 @@ function LoadedDetail({api,proposal:initial,onBack,onChanged,onGuardChange,backL
   }
   function feedback(kind:Mutation['kind']){
     return <>
-      {failure?.kind===kind&&<div className="error-state" role="alert">{failure.text}</div>}
-      {notice?.kind===kind&&<div className="detail-banner" role="status"><Check size={17}/> {notice.text}</div>}
+      {failure?.kind===kind&&<div className={ui.error} role="alert">{failure.text}</div>}
+      {notice?.kind===kind&&<div className={ui.banner} role="status"><Check size={16}/> {notice.text}</div>}
       {conflict?.pending.kind===kind&&<ConflictBox state={conflict} confirmed={confirmed} setConfirmed={setConfirmed} onCancel={resetConflict} onOverride={()=>{if(confirmed)void mutate(conflict.pending,true);}} busy={Boolean(busy)}/>}
     </>;
   }
   const controlsDisabled=Boolean(busy);
+  const controlSection='rounded bg-white p-5 shadow-[0_1px_2px_rgba(56,65,74,0.15)] max-[820px]:p-4';
   return <article className="proposal-detail">
-    <button className="button button-ghost" type="button" onClick={onBack} disabled={controlsDisabled}><ArrowLeft size={17}/> {backLabel}</button>
-    <header className="page-heading detail-header">
+    <button className={ui.btn+' '+ui.btnGhost+' mb-2 min-h-[30px] px-0 text-[12.5px] text-[#2e3191] hover:bg-transparent hover:text-[#2e3191]'} type="button" onClick={onBack} disabled={controlsDisabled}><ArrowLeft size={16}/> {backLabel}</button>
+    <header className="page-heading detail-header mb-4 flex flex-wrap items-center justify-start gap-3.5">
       <Logo api={api} proposal={proposal}/>
-      <div><p className="eyebrow">Event proposal</p><h1>{proposal.event_title}</h1><p>{proposal.cc_name} · {typeLabels[proposal.type]??proposal.type}</p></div>
+      <div className="min-w-0 flex-1 basis-60"><h1 className="text-[20px] font-medium tracking-[-0.01em] leading-tight text-[#495057]">{proposal.event_title}</h1><p className="mt-1 text-[12.5px] text-[#878a99]">{proposal.cc_name} · {typeLabels[proposal.type]??proposal.type}</p></div>
       <StatusBadge status={proposal.status}/>
     </header>
-    <div className="review-summary" aria-label="Proposal at a glance">
-      <div><span>Venue</span><strong>{proposal.preferred_venue||'Not specified'}</strong></div>
-      <div><span>Starts (IST)</span><strong>{displayMoment(proposal.start_at)}</strong></div>
-      <div><span>Expected capacity</span><strong>{proposal.expected_capacity.toLocaleString('en-IN')}</strong></div>
-      <button type="button" className="button button-secondary" onClick={()=>{const target=document.getElementById('review-decision');target?.scrollIntoView({block:'start'});target?.focus({preventScroll:true});}}>Go to review decision</button>
+    <div className="review-summary mb-4 grid grid-cols-3 overflow-hidden rounded bg-white shadow-[0_1px_2px_rgba(56,65,74,0.15)] max-[820px]:grid-cols-1" aria-label="Proposal at a glance">
+      <div className="grid min-w-0 gap-0.5 border-r border-[#e9ebec] px-[18px] py-3 [overflow-wrap:anywhere] max-[820px]:border-b max-[820px]:border-r-0 max-[820px]:px-3.5 max-[820px]:py-2.5"><span className="text-[10.5px] font-semibold uppercase tracking-[0.04em] text-[#878a99]">Venue</span><strong className="text-[13px] font-medium text-[#495057]">{proposal.preferred_venue||'Not specified'}</strong></div>
+      <div className="grid min-w-0 gap-0.5 border-r border-[#e9ebec] px-[18px] py-3 [overflow-wrap:anywhere] max-[820px]:border-b max-[820px]:border-r-0 max-[820px]:px-3.5 max-[820px]:py-2.5"><span className="text-[10.5px] font-semibold uppercase tracking-[0.04em] text-[#878a99]">Starts</span><strong className="text-[13px] font-medium text-[#495057]">{displayMoment(proposal.start_at)}</strong></div>
+      <div className="grid min-w-0 gap-0.5 px-[18px] py-3 [overflow-wrap:anywhere] max-[820px]:px-3.5 max-[820px]:py-2.5"><span className="text-[10.5px] font-semibold uppercase tracking-[0.04em] text-[#878a99]">Expected capacity</span><strong className="text-[13px] font-medium text-[#495057]">{proposal.expected_capacity.toLocaleString('en-IN')}</strong></div>
     </div>
-    <div className="detail-grid">
-      <div className="detail-main">
+    <div className="grid grid-cols-[minmax(0,1.55fr)_minmax(290px,350px)] items-start gap-4 max-[1150px]:grid-cols-1">
+      <div className="grid min-w-0 gap-4">
         <SubmittedFields proposal={proposal}/>
         <Attachments api={api} id={proposal.id}/>
         <AuditHistory api={api} id={proposal.id} revision={revision}/>
       </div>
-      <aside className="detail-controls" aria-label="Administrative controls">
-        <section id="review-decision" tabIndex={-1} className="panel detail-section">
-          <header className="panel-header"><div><p className="eyebrow">Review</p><h2><ClipboardList size={19}/> Decision</h2></div></header>
-          <form className="form-stack fields" onSubmit={submitDecision}>
-            <label>Review status<select value={decision} disabled={controlsDisabled} onChange={e=>{setDecision(e.target.value as Status);resetMessage();}}>
-              {statuses.map(status=><option key={status} value={status}>{statusLabels[status]}</option>)}
-            </select></label>
-            <label>Reviewer note {decision==='rejected'?'(required)':'(optional)'}
-              <textarea value={note} disabled={controlsDisabled} required={decision==='rejected'} rows={4} onChange={e=>{setNote(e.target.value);resetMessage();}} placeholder="Add a clear note about the review decision."/>
-            </label>
-            {decision==='approved'&&proposal.status!=='approved'&&<p className="muted">Approval makes this event available in the approved public catalogue.</p>}
-            {proposal.status==='approved'&&decision!=='approved'&&<p className="muted">Changing this status will remove the event from the approved public catalogue.</p>}
-            {decision==='approved'&&logisticsDirty&&<p className="unsaved-label">Save the new venue and times before approving.</p>}
-            {decisionDirty&&<p className="unsaved-label">Unsaved decision changes</p>}
+      <aside className="grid min-w-0 gap-4 max-[1150px]:grid-cols-2 max-[820px]:grid-cols-1" aria-label="Administrative controls">
+        <section id="review-decision" tabIndex={-1} className={controlSection}>
+          <header className={panelHead}><h2 className={ui.panelTitle}>Decision</h2></header>
+          <form className="grid gap-3" onSubmit={submitDecision}>
+            <label className={ui.label}>Review status<select className={ui.input} value={decision} disabled={controlsDisabled} onChange={e=>{setDecision(e.target.value as Status);resetMessage();}}>{statuses.map(status=><option key={status} value={status}>{statusLabels[status]}</option>)}</select></label>
+            <label className={ui.label}>Reviewer note {decision==='rejected'?'(required)':'(optional)'}<textarea className={ui.textarea} value={note} disabled={controlsDisabled} required={decision==='rejected'} rows={4} onChange={e=>{setNote(e.target.value);resetMessage();}} placeholder="Add a clear note about the review decision."/></label>
+            {decision==='approved'&&proposal.status!=='approved'&&<p className="text-[11.5px] leading-normal text-[#878a99]">Approval makes this event available in the approved public catalogue.</p>}
+            {proposal.status==='approved'&&decision!=='approved'&&<p className="text-[11.5px] leading-normal text-[#878a99]">Changing this status will remove the event from the approved public catalogue.</p>}
+            {decision==='approved'&&logisticsDirty&&<p className="unsaved-label text-[11.5px] font-medium text-[#d29c40]">Save the new venue and times before approving.</p>}
+            {decisionDirty&&<p className="unsaved-label text-[11.5px] font-medium text-[#d29c40]">Unsaved decision changes</p>}
             {feedback('decision')}
-            <div className="form-actions"><button type="submit" className="button button-primary" disabled={controlsDisabled||!decisionDirty||(decision==='approved'&&logisticsDirty)||(decision==='rejected'&&!note.trim())}>{busy==='decision'?'Saving...':'Save decision'}</button></div>
+            <button type="submit" className={ui.btn+' '+ui.btnPrimary+' w-full'} disabled={controlsDisabled||!decisionDirty||(decision==='approved'&&logisticsDirty)||(decision==='rejected'&&!note.trim())}>{busy==='decision'?'Saving...':'Save decision'}</button>
           </form>
         </section>
-        <section className="panel detail-section">
-          <header className="panel-header"><div><p className="eyebrow">Schedule</p><h2><MapPin size={19}/> Logistics</h2></div></header>
-          <form className="form-stack fields" onSubmit={submitLogistics}>
-            <label>Venue<input type="text" list="registered-venues" value={venue} required disabled={controlsDisabled} onChange={e=>{setVenue(e.target.value);resetMessage();}}/><datalist id="registered-venues">{knownVenues.map(v=><option key={v.name} value={v.name}>{v.capacity} seats</option>)}</datalist></label>
-            <label>Start date and time (IST)<input type="datetime-local" value={start} required disabled={controlsDisabled} onChange={e=>{setStart(e.target.value);resetMessage();}}/></label>
-            <label>End date and time (IST)<input type="datetime-local" value={end} required disabled={controlsDisabled} onChange={e=>{setEnd(e.target.value);resetMessage();}}/></label>
-            <p className="muted">Dates are entered in Indian Standard Time (UTC+05:30). New assignments must use active registered venues with adequate seating and configured availability. The server rechecks overlaps on save. Expected attendance is read-only.</p>
-            {logisticsDirty&&<p className="unsaved-label">Unsaved logistics changes</p>}
+        <section className={controlSection}>
+          <header className={panelHead}><h2 className={ui.panelTitle}>Logistics</h2></header>
+          <form className="grid gap-3" onSubmit={submitLogistics}>
+            <label className={ui.label}>Venue<input className={ui.input} type="text" list="registered-venues" value={venue} required disabled={controlsDisabled} onChange={e=>{setVenue(e.target.value);resetMessage();}}/><datalist id="registered-venues">{knownVenues.map(v=><option key={v.name} value={v.name}>{v.capacity} seats</option>)}</datalist></label>
+            <label className={ui.label}>Start date and time (IST)<input className={ui.input} type="datetime-local" value={start} required disabled={controlsDisabled} onChange={e=>{setStart(e.target.value);resetMessage();}}/></label>
+            <label className={ui.label}>End date and time (IST)<input className={ui.input} type="datetime-local" value={end} required disabled={controlsDisabled} onChange={e=>{setEnd(e.target.value);resetMessage();}}/></label>
+            <p className="text-[11.5px] leading-normal text-[#878a99]">Times are in IST. New assignments need an active registered venue with sufficient capacity and availability.</p>
+            {logisticsDirty&&<p className="unsaved-label text-[11.5px] font-medium text-[#d29c40]">Unsaved logistics changes</p>}
             {feedback('logistics')}
-            <div className="form-actions"><button type="submit" className="button button-primary" disabled={controlsDisabled||!logisticsDirty}>{busy==='logistics'?'Saving...':'Save logistics'}</button></div>
+            <button type="submit" className={ui.btn+' '+ui.btnPrimary+' w-full'} disabled={controlsDisabled||!logisticsDirty}>{busy==='logistics'?'Saving...':'Save logistics'}</button>
           </form>
-          {api.suggestions&&<SchedulingSuggestions proposal={proposal} load={api.suggestions} onSelect={selectSuggestion} disabled={controlsDisabled}/>}
+          {api.suggestions&&<div className="mt-4"><SchedulingSuggestions proposal={proposal} load={api.suggestions} onSelect={selectSuggestion} disabled={controlsDisabled}/></div>}
         </section>
-        <section className="panel detail-section">
-          <header className="panel-header"><div><p className="eyebrow">Catalogue</p><h2><Star size={19}/> Featured rank</h2></div></header>
-          <form className="form-stack fields" onSubmit={submitRank}>
-            <label>Featured rank<input type="number" min={0} max={2147483647} step={1} value={rank} disabled={controlsDisabled} placeholder="Not featured" onChange={e=>{setRank(e.target.value);resetMessage();}}/></label>
-            <p className="muted">Lower ranks appear first among approved events. Leave blank to remove the rank; zero is valid.</p>
-            {rankDirty&&<p className="unsaved-label">Unsaved rank changes</p>}
+        <section className={controlSection}>
+          <header className={panelHead}><h2 className={ui.panelTitle}>Featured rank</h2></header>
+          <form className="grid gap-3" onSubmit={submitRank}>
+            <label className={ui.label}>Featured rank<input className={ui.input} type="number" min={0} max={2147483647} step={1} value={rank} disabled={controlsDisabled} placeholder="Not featured" onChange={e=>{setRank(e.target.value);resetMessage();}}/></label>
+            <p className="text-[11.5px] leading-normal text-[#878a99]">Lower ranks appear first. Leave blank to remove.</p>
+            {rankDirty&&<p className="unsaved-label text-[11.5px] font-medium text-[#d29c40]">Unsaved rank changes</p>}
             {feedback('featured')}
-            <div className="form-actions"><button type="submit" className="button button-primary" disabled={controlsDisabled||!rankDirty}>{busy==='featured'?'Saving...':'Save featured rank'}</button></div>
+            <button type="submit" className={ui.btn+' '+ui.btnPrimary+' w-full'} disabled={controlsDisabled||!rankDirty}>{busy==='featured'?'Saving...':'Save featured rank'}</button>
           </form>
         </section>
       </aside>
@@ -376,19 +367,17 @@ function DetailLoader({api,id,onBack,onChanged,onGuardChange,backLabel}:Props) {
   useEffect(()=>{
     const controller=new AbortController();
     setProposal(null);setFailure(null);
-    api.proposal(id,controller.signal).then(value=>{
-      if(!controller.signal.aborted)setProposal(value);
-    }).catch(err=>{
+    api.proposal(id,controller.signal).then(value=>{if(!controller.signal.aborted)setProposal(value);}).catch(err=>{
       if(!controller.signal.aborted)setFailure(err instanceof ApiError&&err.status===404?'This proposal is no longer available.':errorMessage(err));
     });
     return ()=>controller.abort();
   },[id,api,retry]);
   if(proposal)return <LoadedDetail api={api} proposal={proposal} onBack={onBack} onChanged={onChanged} onGuardChange={onGuardChange} backLabel={backLabel}/>;
   return <section className="proposal-detail">
-    <button className="button button-ghost" type="button" onClick={onBack}><ArrowLeft size={17}/> {backLabel}</button>
-    <div className="panel detail-section">
-      {failure?<div className="error-state" role="alert"><h1>Unable to open proposal</h1><p>{failure}</p><button className="button button-secondary" type="button" onClick={()=>setRetry(n=>n+1)}>Retry</button></div>:
-        <div className="empty-state" role="status"><h1>Loading proposal...</h1><p className="muted">Fetching submission and review information.</p></div>}
+    <button className={ui.btn+' '+ui.btnGhost+' mb-2 min-h-[30px] px-0 text-[12.5px] text-[#2e3191] hover:bg-transparent hover:text-[#2e3191]'} type="button" onClick={onBack}><ArrowLeft size={16}/> {backLabel}</button>
+    <div className={detailSection}>
+      {failure?<div className={ui.error} role="alert"><h1 className="text-[16px] font-medium">Unable to open proposal</h1><p className="mt-1">{failure}</p><button className={ui.btn+' '+ui.btnSecondary+' mt-2'} type="button" onClick={()=>setRetry(n=>n+1)}>Retry</button></div>:
+        <div className={ui.empty} role="status"><h1 className="text-[14px] font-medium text-[#495057]">Loading proposal...</h1><p>Fetching submission and review information.</p></div>}
     </div>
   </section>;
 }

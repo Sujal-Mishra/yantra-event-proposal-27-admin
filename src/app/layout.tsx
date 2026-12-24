@@ -1,22 +1,17 @@
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
-import '../styles/styles.css';
-import '../styles/faculty.css';
-import '../styles/analytics.css';
-import '../styles/quickVenueChange.css';
-import '../styles/schedulingSuggestions.css';
-import '../styles/venueManagement.css';
-import '../styles/venueSchedule.css';
+import '../styles/globals.css';
 
 export const metadata: Metadata = {
-  title: "YANTRA '27 | Admin",
+  title: "Yantra'27",
   robots: { index: false, follow: false },
+  icons: { icon: '/images/logo.webp' },
 };
 
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
-  themeColor: '#111b21',
+  themeColor: '#2e3191',
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
