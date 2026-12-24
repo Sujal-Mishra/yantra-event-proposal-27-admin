@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { AlertTriangle, ArrowLeft, CalendarClock, Check, ChevronDown, ClipboardList, FileText, History, ImageOff, MapPin, Star, Users } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, CalendarClock, Check, ChevronDown, ClipboardList, Download, FileText, History, ImageOff, MapPin, Star, Users } from 'lucide-react';
 import { ApiError, errorMessage, venueClashes } from './api';
-import { statusLabels, typeLabels, type AdminApi, type Audit, type Conflict, type LogisticsUpdate, type Proposal, type Status, type StatusUpdate } from './contracts';
+import { statusLabels, typeLabels, type AdminApi, type Audit, type Conflict, type LogisticsUpdate, type Proposal, type ProposalDocument, type Status, type StatusUpdate } from './contracts';
 import { dateLabel, inputToIso, istInput, money, timeLabel } from './time';
 
-type Props = { api: AdminApi; id: string; onBack: () => void; onChanged: () => void };
+type Props = { api: AdminApi; id: string; onBack: () => void; onChanged: () => void; onGuardChange:(value:{dirty:boolean;busy:boolean})=>void; backLabel:string };
 type Mutation = { kind: 'decision'; body: StatusUpdate } | { kind: 'logistics'; body: LogisticsUpdate } | { kind: 'featured'; rank: number | null };
 type ConflictState = { pending: Extract<Mutation, {kind:'decision' | 'logistics'}>; clashes: Conflict[] };
 const statuses: Status[] = ['pending','under_consideration','approved','rejected'];
@@ -89,6 +89,43 @@ function AuditHistory({api,id,revision}:{api:AdminApi;id:string;revision:number}
       </li>)}</ol>}
   </section>;
 }
+function Attachments({api,id}:{api:AdminApi;id:string}) {
+  const [documents,setDocuments]=useState<ProposalDocument[]|null>(null);
+  const [error,setError]=useState('');
+  const [retry,setRetry]=useState(0);
+  const [downloading,setDownloading]=useState<string|null>(null);
+  const downloadController=useRef<AbortController|null>(null);
+  useEffect(()=>{
+    const controller=new AbortController();
+    setDocuments(null);setError('');
+    api.documents(id,controller.signal).then(items=>{
+      if(!controller.signal.aborted)setDocuments(items);
+    }).catch(err=>{if(!controller.signal.aborted)setError(errorMessage(err));});
+    return()=>{controller.abort();downloadController.current?.abort();};
+  },[api,id,retry]);
+  async function download(item:ProposalDocument){
+    if(downloadController.current)return;
+    const controller=new AbortController();downloadController.current=controller;setDownloading(item.kind);setError('');
+    try{
+      const blob=await api.document(id,item.kind,controller.signal);
+      if(controller.signal.aborted)return;
+      const link=document.createElement('a'),url=URL.createObjectURL(blob);
+      link.href=url;link.download=item.file_name.replace(/[\\/\x00-\x1f]/g,'_')||'attachment';document.body.append(link);link.click();link.remove();
+      setTimeout(()=>URL.revokeObjectURL(url),1000);
+    }catch(err){if(!controller.signal.aborted)setError(errorMessage(err));}
+    finally{downloadController.current=null;if(!controller.signal.aborted)setDownloading(null);}
+  }
+  return <section className="panel detail-section" aria-labelledby="attachments-title">
+    <header className="panel-header"><div><p className="eyebrow">Submission files</p><h2 id="attachments-title"><FileText size={19}/> Attachments</h2></div></header>
+    {error&&<div role="alert" className="error-state">{error} <button type="button" className="button button-secondary" onClick={()=>setRetry(x=>x+1)}>Retry attachments</button></div>}
+    {!documents&&!error&&<p className="muted" role="status">Loading attachments...</p>}
+    {documents?.length===0&&<p className="muted">No attachments submitted.</p>}
+    {documents&&documents.length>0&&<ul className="attachment-list">{documents.map(item=><li key={item.kind}>
+      <div><strong>{item.kind==='budget'?'Budget document':'Event description'}</strong><span className="muted">{item.file_name}</span></div>
+      <button type="button" className="button button-secondary" disabled={downloading!==null} onClick={()=>void download(item)}><Download size={16}/>{downloading===item.kind?'Downloading…':'Download'}</button>
+    </li>)}</ul>}
+  </section>;
+}
 function SubmittedFields({proposal}:{proposal:Proposal}) {
   const eligible=[proposal.eligibility_first_year?'1st year':null,proposal.eligibility_second_year?'2nd year':null,proposal.eligibility_third_year?'3rd year':null,proposal.eligibility_fourth_year?'4th year':null].filter(Boolean);
   const details=proposal.details&&typeof proposal.details==='object'&&!Array.isArray(proposal.details)?Object.entries(proposal.details):[];
@@ -100,6 +137,11 @@ function SubmittedFields({proposal}:{proposal:Proposal}) {
         <Field name="Event type">{typeLabels[proposal.type]??proposal.type}</Field>
         <Field name="Organizing club / chapter">{displayValue(proposal.cc_name)}</Field>
         <Field name="Collaborating organization">{displayValue(proposal.collaborating_cc)}</Field>
+        {proposal.event_category!=null&&<Field name="Category">{displayValue(proposal.event_category)}</Field>}
+        {proposal.event_subcategory!=null&&<Field name="Subcategory">{displayValue(proposal.event_subcategory)}</Field>}
+        {proposal.tagline!=null&&<Field name="Tagline">{displayValue(proposal.tagline)}</Field>}
+        {proposal.chief_guest_judge_details!=null&&<Field name="Chief guests / judges">{displayValue(proposal.chief_guest_judge_details)}</Field>}
+        {proposal.previously_organized!=null&&<Field name="Previously organized">{displayValue(proposal.previously_organized)}</Field>}
         <Field name="Eligible years">{eligible.length?eligible.join(', '):'Not specified'}</Field>
       </dl>
       <h3 className="detail-subheading">Event-specific information</h3>
@@ -116,6 +158,13 @@ function SubmittedFields({proposal}:{proposal:Proposal}) {
         <Field name="Overnight">{proposal.is_overnight?'Yes':'No'}</Field>
         <Field name="Expected sponsorship">{money(proposal.expected_sponsorship)}</Field>
         <Field name="Expected prize money">{money(proposal.expected_prize_money)}</Field>
+        {proposal.registration_type!=null&&<Field name="Registration">{proposal.registration_type==='paid'?'Paid':'Free'}</Field>}
+        {proposal.registration_fee!=null&&<Field name="Fee before GST">{money(proposal.registration_fee)}</Field>}
+        {proposal.gst_percent!=null&&<Field name="GST">{proposal.gst_percent}%</Field>}
+        {proposal.fee_calculation_method!=null&&<Field name="Fee basis">{proposal.fee_calculation_method==='per_team'?'Per team':'Per individual'}</Field>}
+        {proposal.event_format!=null&&<Field name="Format">{proposal.event_format==='team'?'Team':'Individual'}</Field>}
+        {proposal.min_team_members!=null&&proposal.max_team_members!=null&&<Field name="Team size">{proposal.min_team_members}–{proposal.max_team_members} members</Field>}
+        {proposal.event_open_for!=null&&<Field name="Open to">{label(proposal.event_open_for)}</Field>}
       </dl>
     </section>
     <section className="panel detail-section">
@@ -124,6 +173,7 @@ function SubmittedFields({proposal}:{proposal:Proposal}) {
         <Field name="Point of contact">{displayValue(proposal.poc_name)}</Field>
         <Field name="Registration number">{displayValue(proposal.poc_registration_number)}</Field>
         <Field name="Contact number">{displayValue(proposal.poc_contact)}</Field>
+        {proposal.requester_whatsapp!=null&&<Field name="Requester WhatsApp">{displayValue(proposal.requester_whatsapp)}</Field>}
         <Field name="Submitted by">{displayValue(proposal.submitted_by_email)}</Field>
         <Field name="Submitted on">{displayMoment(proposal.created_at)}</Field>
         <Field name="Last updated">{displayMoment(proposal.updated_at)}</Field>
@@ -146,7 +196,7 @@ function ConflictBox({state,confirmed,setConfirmed,onCancel,onOverride,busy}:{st
     </div>
   </div>;
 }
-function LoadedDetail({api,proposal:initial,onBack,onChanged}:{api:AdminApi;proposal:Proposal;onBack:()=>void;onChanged:()=>void}) {
+function LoadedDetail({api,proposal:initial,onBack,onChanged,onGuardChange,backLabel}:{api:AdminApi;proposal:Proposal;onBack:()=>void;onChanged:()=>void;onGuardChange:Props["onGuardChange"];backLabel:string}) {
   const [proposal,setProposal]=useState(initial);
   const [decision,setDecision]=useState<Status>(initial.status);
   const [note,setNote]=useState(initial.admin_note??'');
@@ -168,6 +218,7 @@ function LoadedDetail({api,proposal:initial,onBack,onChanged}:{api:AdminApi;prop
   const decisionDirty=proposal.status!==decision||(proposal.admin_note??'')!==note.trim();
   const logisticsDirty=proposal.preferred_venue!==venue.trim()||istInput(proposal.start_at)!==start||istInput(proposal.end_at)!==end;
   const rankDirty=rank.trim()!==(proposal.featured_rank===null?'':String(proposal.featured_rank));
+  useEffect(()=>{onGuardChange({dirty:decisionDirty||logisticsDirty||rankDirty,busy:!!busy});return()=>onGuardChange({dirty:false,busy:false});},[decisionDirty,logisticsDirty,rankDirty,busy,onGuardChange]);
   async function mutate(action:Mutation,force=false){
     if(lock.current)return;
     if(force&&action.kind==='featured')return;
@@ -235,19 +286,26 @@ function LoadedDetail({api,proposal:initial,onBack,onChanged}:{api:AdminApi;prop
   }
   const controlsDisabled=Boolean(busy);
   return <article className="proposal-detail">
-    <button className="button button-ghost" type="button" onClick={onBack} disabled={controlsDisabled}><ArrowLeft size={17}/> Back to proposals</button>
+    <button className="button button-ghost" type="button" onClick={onBack} disabled={controlsDisabled}><ArrowLeft size={17}/> {backLabel}</button>
     <header className="page-heading detail-header">
       <Logo api={api} proposal={proposal}/>
       <div><p className="eyebrow">Event proposal</p><h1>{proposal.event_title}</h1><p>{proposal.cc_name} · {typeLabels[proposal.type]??proposal.type}</p></div>
       <StatusBadge status={proposal.status}/>
     </header>
+    <div className="review-summary" aria-label="Proposal at a glance">
+      <div><span>Venue</span><strong>{proposal.preferred_venue||'Not specified'}</strong></div>
+      <div><span>Starts (IST)</span><strong>{displayMoment(proposal.start_at)}</strong></div>
+      <div><span>Expected capacity</span><strong>{proposal.expected_capacity.toLocaleString('en-IN')}</strong></div>
+      <button type="button" className="button button-secondary" onClick={()=>document.getElementById('review-decision')?.scrollIntoView({block:'start'})}>Go to review decision</button>
+    </div>
     <div className="detail-grid">
       <div className="detail-main">
         <SubmittedFields proposal={proposal}/>
+        <Attachments api={api} id={proposal.id}/>
         <AuditHistory api={api} id={proposal.id} revision={revision}/>
       </div>
       <aside className="detail-controls" aria-label="Administrative controls">
-        <section className="panel detail-section">
+        <section id="review-decision" className="panel detail-section">
           <header className="panel-header"><div><p className="eyebrow">Review</p><h2><ClipboardList size={19}/> Decision</h2></div></header>
           <form className="form-stack fields" onSubmit={submitDecision}>
             <label>Review status<select value={decision} disabled={controlsDisabled} onChange={e=>{setDecision(e.target.value as Status);resetMessage();}}>
@@ -258,6 +316,7 @@ function LoadedDetail({api,proposal:initial,onBack,onChanged}:{api:AdminApi;prop
             </label>
             {decision==='approved'&&proposal.status!=='approved'&&<p className="muted">Approval makes this event available in the approved public catalogue.</p>}
             {proposal.status==='approved'&&decision!=='approved'&&<p className="muted">Changing this status will remove the event from the approved public catalogue.</p>}
+            {decisionDirty&&<p className="unsaved-label">Unsaved decision changes</p>}
             {feedback('decision')}
             <div className="form-actions"><button type="submit" className="button button-primary" disabled={controlsDisabled||!decisionDirty||(decision==='rejected'&&!note.trim())}>{busy==='decision'?'Saving...':'Save decision'}</button></div>
           </form>
@@ -269,6 +328,7 @@ function LoadedDetail({api,proposal:initial,onBack,onChanged}:{api:AdminApi;prop
             <label>Start date and time (IST)<input type="datetime-local" value={start} required disabled={controlsDisabled} onChange={e=>{setStart(e.target.value);resetMessage();}}/></label>
             <label>End date and time (IST)<input type="datetime-local" value={end} required disabled={controlsDisabled} onChange={e=>{setEnd(e.target.value);resetMessage();}}/></label>
             <p className="muted">Dates are entered in Indian Standard Time (UTC+05:30). The server checks for approved venue overlaps. Capacity and other submitted fields are read-only.</p>
+            {logisticsDirty&&<p className="unsaved-label">Unsaved logistics changes</p>}
             {feedback('logistics')}
             <div className="form-actions"><button type="submit" className="button button-primary" disabled={controlsDisabled||!logisticsDirty}>{busy==='logistics'?'Saving...':'Save logistics'}</button></div>
           </form>
@@ -278,6 +338,7 @@ function LoadedDetail({api,proposal:initial,onBack,onChanged}:{api:AdminApi;prop
           <form className="form-stack fields" onSubmit={submitRank}>
             <label>Featured rank<input type="number" min={0} max={2147483647} step={1} value={rank} disabled={controlsDisabled} placeholder="Not featured" onChange={e=>{setRank(e.target.value);resetMessage();}}/></label>
             <p className="muted">Lower ranks appear first among approved events. Leave blank to remove the rank; zero is valid.</p>
+            {rankDirty&&<p className="unsaved-label">Unsaved rank changes</p>}
             {feedback('featured')}
             <div className="form-actions"><button type="submit" className="button button-primary" disabled={controlsDisabled||!rankDirty}>{busy==='featured'?'Saving...':'Save featured rank'}</button></div>
           </form>
@@ -286,7 +347,7 @@ function LoadedDetail({api,proposal:initial,onBack,onChanged}:{api:AdminApi;prop
     </div>
   </article>;
 }
-function DetailLoader({api,id,onBack,onChanged}:Props) {
+function DetailLoader({api,id,onBack,onChanged,onGuardChange,backLabel}:Props) {
   const [proposal,setProposal]=useState<Proposal|null>(null);
   const [failure,setFailure]=useState<string|null>(null);
   const [retry,setRetry]=useState(0);
@@ -300,9 +361,9 @@ function DetailLoader({api,id,onBack,onChanged}:Props) {
     });
     return ()=>controller.abort();
   },[id,api,retry]);
-  if(proposal)return <LoadedDetail api={api} proposal={proposal} onBack={onBack} onChanged={onChanged}/>;
+  if(proposal)return <LoadedDetail api={api} proposal={proposal} onBack={onBack} onChanged={onChanged} onGuardChange={onGuardChange} backLabel={backLabel}/>;
   return <section className="proposal-detail">
-    <button className="button button-ghost" type="button" onClick={onBack}><ArrowLeft size={17}/> Back to proposals</button>
+    <button className="button button-ghost" type="button" onClick={onBack}><ArrowLeft size={17}/> {backLabel}</button>
     <div className="panel detail-section">
       {failure?<div className="error-state" role="alert"><h1>Unable to open proposal</h1><p>{failure}</p><button className="button button-secondary" type="button" onClick={()=>setRetry(n=>n+1)}>Retry</button></div>:
         <div className="empty-state" role="status"><h1>Loading proposal...</h1><p className="muted">Fetching submission and review information.</p></div>}

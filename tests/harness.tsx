@@ -20,6 +20,7 @@ const rows:Proposal[]=titles.map((title,index)=>{
  return {id:`10000000-0000-4000-8000-${String(index+1).padStart(12,'0')}`,created_at:'2026-12-22T12:00:00.000Z',updated_at:'2026-12-22T12:00:00.000Z',submitted_by_user_id:'synthetic-user',submitted_by_email:`coordinator${index+1}@example.invalid`,
  status:states[index%states.length],admin_note:states[index%states.length]==='rejected'?'Please revise the proposed logistics.':null,featured_rank:index===1?1:null,logo_url:null,
  cc_name:clubs[index%clubs.length],collaborating_cc:index%4===0?'Innovation Circle':null,type,event_title:title,description:`A synthetic example of a ${type.replaceAll('_',' ')} designed to exercise the review process. Participants work together on practical solutions, share findings and present the result to reviewers.`,
+ event_category:'Technical',event_format:'team',registration_type:'free',min_team_members:2,max_team_members:4,previously_organized:false,
  expected_capacity:60+(index%6)*40,preferred_venue:index<2?'SJT 101':`Hall ${2+index%8}`,start_at:iso(day,start),end_at:iso(day,start+3),duration_minutes:180,is_overnight:false,expected_sponsorship:index%3*5000,expected_prize_money:type==='hackathon'?10000:null,poc_name:'Sample Coordinator',poc_registration_number:'DEMO0000',poc_contact:'0000000000',eligibility_first_year:true,eligibility_second_year:true,eligibility_third_year:index%2===0,eligibility_fourth_year:false,
  details:type==='tech_talk'?{speaker_name:'Sample Speaker'}:type==='workshop'?{workshop_outcome:'Learn a practical technique',workshop_type:'Hands-on'}:{competition_structure:'Two rounds',competition_rules:'Submit a working project',judgement_criteria:'Innovation and usability',faqs:'Bring a laptop',team_size:'2–4 members'}};
 });
@@ -48,6 +49,14 @@ const fixtureFetch:typeof fetch=async(input,init)=>{
   data.sort((a,b)=>dir*(sort==='capacity'?a.expected_capacity-b.expected_capacity:sort==='name'?a.event_title.localeCompare(b.event_title):a.start_at.localeCompare(b.start_at)));
   const limit=Number(q.get('limit')||10),page=Number(q.get('page')||1),total=data.length;
   return success({pagination:{page,limit,total,totalPages:Math.ceil(total/limit)},data:data.slice((page-1)*limit,page*limit)});
+ }
+ const documentMatch=p.match(/^\/api\/v1\/proposal\/([^/]+)\/documents(?:\/(budget|event_description))?$/);
+ if(documentMatch){
+  const row=rows.find(x=>x.id===decodeURIComponent(documentMatch[1]));
+  if(!row)return failure(404,'NOT_FOUND','Proposal not found');
+  if(!documentMatch[2])return success(row.id===rows[0].id?[{kind:'budget',file_name:'sample-budget.pdf',content_type:'application/pdf',updated_at:row.updated_at,url:'/api/v1/proposal/'+row.id+'/documents/budget'}]:[]);
+  if(row.id!==rows[0].id||documentMatch[2]!=='budget')return failure(404,'NOT_FOUND','No fixture attachment');
+  return new Response('%PDF-1.4 synthetic fixture',{headers:{'Content-Type':'application/pdf'}});
  }
  const match=p.match(/^\/api\/v1\/(admin\/)?proposal\/([^/]+)(?:\/([^/]+))?$/);
  if(!match)return failure(404,'NOT_FOUND','Unknown fixture endpoint');

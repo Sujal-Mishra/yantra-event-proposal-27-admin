@@ -1,13 +1,13 @@
-import {useEffect,useRef,useState} from 'react';
+import {useCallback,useEffect,useRef,useState} from 'react';
 import {ArrowLeft, ArrowRight, CalendarDays, ClipboardList, LayoutDashboard, LogOut, Menu, RefreshCw, ShieldCheck, X, CircleAlert, LockKeyhole} from 'lucide-react';
 import type {AdminApi,AuthPort,Identity,Provider,Status} from './contracts';
 import {errorMessage} from './api';
 import {Dashboard} from './Dashboard';
 import {ProposalList} from './ProposalList';
 import {ProposalDetail} from './ProposalDetail';
+import {readRoute,routeHash,type View,type WorkspaceRoute} from './navigation';
 
 type Gate='checking'|'signed-out'|'authorized'|'denied'|'expired'|'error';
-type View='overview'|'proposals'|'schedule';
 function Brand(){return <div className="brand"><div className="brand-mark" aria-hidden="true"><span></span><span></span><span></span></div><div className="brand-text"><strong>YANTRA <span>'27</span></strong><small>EVENT OPERATIONS</small></div></div>}
 function GateShell({children}:{children:React.ReactNode}){
  return <main className="login-shell">
@@ -19,10 +19,38 @@ export function ConfigurationError({message}:{message:string}){return <GateShell
 const initials=(identity:Identity)=>identity.name.trim().split(/\s+/).slice(0,2).map(part=>part[0]).join('').toUpperCase()||'A';
 export function App({auth,api,microsoftEnabled=false,preview=false}:{auth:AuthPort;api:AdminApi;microsoftEnabled?:boolean;preview?:boolean}){
  const [gate,setGate]=useState<Gate>('checking'),[identity,setIdentity]=useState<Identity|null>(null),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false);
- const [view,setView]=useState<View>('overview'),[initialStatus,setInitialStatus]=useState<Status>(),[selected,setSelected]=useState<string>(),[refresh,setRefresh]=useState(0),[detailRefresh,setDetailRefresh]=useState(0),[mobileNav,setMobileNav]=useState(false);
+ const [route,setRoute]=useState<WorkspaceRoute>(readRoute),[refresh,setRefresh]=useState(0),[detailRefresh,setDetailRefresh]=useState(0),[mobileNav,setMobileNav]=useState(false);
+ const {view,status:initialStatus,selected}=route;
+ const routeRef=useRef(route);
+ const guard=useRef({dirty:false,busy:false});
+ const workspace=useRef<HTMLElement|null>(null);
+ const setGuard=useCallback((value:{dirty:boolean;busy:boolean})=>{guard.current=value;},[]);
+ function canLeave(){
+   if(guard.current.busy)return false;
+   return !guard.current.dirty||window.confirm('You have unsaved changes. Leave without saving?');
+ }
+ function updateRoute(next:WorkspaceRoute,write=true){
+   if(write&&routeHash(next)!==window.location.hash)window.history.pushState(null,'',routeHash(next));
+   routeRef.current=next;setRoute(next);setMobileNav(false);
+   window.scrollTo(0,0);
+   requestAnimationFrame(()=>workspace.current?.focus({preventScroll:true}));
+ }
+ useEffect(()=>{
+   const onPop=()=>{
+     const next=readRoute();
+     if(routeHash(next)===routeHash(routeRef.current))return;
+     if(!canLeave()){window.history.pushState(null,'',routeHash(routeRef.current));return;}
+     updateRoute(next,false);
+   };
+   const beforeUnload=(event:BeforeUnloadEvent)=>{
+     if(guard.current.dirty||guard.current.busy){event.preventDefault();event.returnValue='';}
+   };
+   window.addEventListener('popstate',onPop);window.addEventListener('hashchange',onPop);window.addEventListener('beforeunload',beforeUnload);
+   return()=>{window.removeEventListener('popstate',onPop);window.removeEventListener('hashchange',onPop);window.removeEventListener('beforeunload',beforeUnload);};
+ },[]);
  const generation=useRef(0);const mounted=useRef(true);
  const operation=useRef(false);
- function clearWorkspace(){setIdentity(null);setSelected(undefined);setInitialStatus(undefined);setView('overview');setMobileNav(false)}
+ function clearWorkspace(){setIdentity(null);setMobileNav(false);guard.current={dirty:false,busy:false};}
  async function restore(){
    const current=++generation.current;
    const valid=()=>mounted.current&&current===generation.current;
@@ -48,11 +76,16 @@ export function App({auth,api,microsoftEnabled=false,preview=false}:{auth:AuthPo
    finally{operation.current=false;if(mounted.current)setBusy(false)}
  }
  async function signOut(){
-   if(operation.current)return;operation.current=true;setBusy(true);++generation.current;clearWorkspace();setGate('signed-out');setNotice('');
+   if(operation.current||!canLeave())return;operation.current=true;setBusy(true);++generation.current;clearWorkspace();
+   const next:WorkspaceRoute={view:'overview'}; window.history.replaceState(null,'',routeHash(next));routeRef.current=next;setRoute(next);setGate('signed-out');setNotice('');
    try{await auth.signOut()}catch{if(mounted.current)setNotice('Sign-out was not confirmed. Please retry or close the browser session.')}
    finally{operation.current=false;if(mounted.current)setBusy(false)}
  }
- function navigate(next:View,status?:Status){setSelected(undefined);setInitialStatus(status);setView(next);setMobileNav(false)}
+ function navigate(next:View,status?:Status){if(canLeave())updateRoute({view:next,status});}
+ function openProposal(id:string){if(canLeave())updateRoute({...route,selected:id});}
+ function backToList(){if(canLeave())updateRoute({view,status:initialStatus});}
+ function refreshView(){if(!canLeave())return;setRefresh(value=>value+1);if(selected)setDetailRefresh(value=>value+1);}
+
  if(gate!=='authorized'||!identity){
    return <GateShell>
      <div className="eyebrow"><LockKeyhole size={14}/> ADMIN ACCESS</div>
@@ -68,6 +101,7 @@ export function App({auth,api,microsoftEnabled=false,preview=false}:{auth:AuthPo
    </GateShell>
  }
  return <div className="app-shell">
+  <a href="#workspace-content" className="skip-link" onClick={event=>{event.preventDefault();workspace.current?.focus();}}>Skip to content</a>
   <aside className={'sidebar'+(mobileNav?' is-open':'')} aria-label="Main navigation" id="admin-navigation">
    <Brand/>
    <div className="sidebar-label">WORKSPACE</div>
@@ -78,12 +112,14 @@ export function App({auth,api,microsoftEnabled=false,preview=false}:{auth:AuthPo
   </aside>
   {mobileNav&&<button aria-label="Close navigation" type="button" className="nav-scrim" onClick={()=>setMobileNav(false)}></button>}
   <div className="main-area">
-   <header className="topbar"><div className="topbar-left"><button className="icon-button mobile-menu" aria-label={mobileNav?'Close navigation':'Open navigation'} onClick={()=>setMobileNav(v=>!v)} aria-expanded={mobileNav} aria-controls="admin-navigation">{mobileNav?<X size={22}/>:<Menu size={22}/>}</button><div className="breadcrumb"><span>Admin workspace</span><span>/</span><strong>{selected?'Proposal detail':view==='overview'?'Overview':view==='schedule'?'Schedule':'Proposals'}</strong></div></div><div className="topbar-actions"><span className="session-indicator"><ShieldCheck size={16}/> Admin verified</span><button type="button" className="icon-button" title="Refresh" aria-label="Refresh current view" onClick={()=>{setRefresh(value=>value+1);setDetailRefresh(value=>value+1)}}><RefreshCw size={18}/></button></div></header>
+   <header className="topbar"><div className="topbar-left"><button className="icon-button mobile-menu" aria-label={mobileNav?'Close navigation':'Open navigation'} onClick={()=>setMobileNav(v=>!v)} aria-expanded={mobileNav} aria-controls="admin-navigation">{mobileNav?<X size={22}/>:<Menu size={22}/>}</button><div className="breadcrumb"><span>Admin workspace</span><span>/</span><strong>{selected?'Proposal detail':view==='overview'?'Overview':view==='schedule'?'Schedule':'Proposals'}</strong></div></div><div className="topbar-actions"><span className="session-indicator"><ShieldCheck size={16}/> Admin verified</span>{selected&&<button type="button" className="icon-button" title="Refresh proposal" aria-label="Refresh current view" onClick={refreshView}><RefreshCw size={18}/></button>}</div></header>
    {preview&&<div className="preview-banner"><CircleAlert size={18}/> <strong>Preview workspace:</strong> Synthetic sample proposals only. No live data is read or changed.</div>}
-   <main className="content">
-    {selected?<ProposalDetail key={selected+':'+detailRefresh} api={api} id={selected} onBack={()=>setSelected(undefined)} onChanged={()=>setRefresh(x=>x+1)}/>:
-      view==='overview'?<Dashboard api={api} onOpen={setSelected} onBrowse={status=>navigate('proposals',status)} refresh={refresh}/>:
-      <ProposalList key={view+':'+String(initialStatus)} api={api} onOpen={setSelected} initialStatus={initialStatus} schedule={view==='schedule'} refresh={refresh}/>}
+   <main id="workspace-content" className="content workspace-content" tabIndex={-1} ref={workspace}>
+    <div hidden={!!selected}>
+      {view==='overview'?<Dashboard api={api} onOpen={openProposal} onBrowse={status=>navigate('proposals',status)} onSchedule={()=>navigate('schedule')} refresh={refresh}/>:
+        <ProposalList key={view+':'+String(initialStatus)} api={api} onOpen={openProposal} initialStatus={initialStatus} schedule={view==='schedule'} refresh={refresh}/>}
+    </div>
+    {selected&&<ProposalDetail key={selected+':'+detailRefresh} api={api} id={selected} onBack={backToList} onChanged={()=>setRefresh(x=>x+1)} onGuardChange={setGuard} backLabel={view==='overview'?'Back to overview':view==='schedule'?'Back to schedule':'Back to proposals'}/>}
    </main>
   </div>
  </div>

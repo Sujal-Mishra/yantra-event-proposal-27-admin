@@ -9,6 +9,7 @@ interface DashboardProps {
   api: AdminApi;
   onOpen: (id: string) => void;
   onBrowse: (status?: Status) => void;
+  onSchedule: () => void;
   refresh: number;
 }
 interface Counts {
@@ -53,7 +54,7 @@ function QueueRow({ proposal, onOpen, schedule = false }: {
   );
 }
 
-export function Dashboard({ api, onOpen, onBrowse, refresh }: DashboardProps) {
+export function Dashboard({ api, onOpen, onBrowse, onSchedule, refresh }: DashboardProps) {
   const [state, setState] = useState<DashboardState>({ kind: 'loading' });
   const [retry, setRetry] = useState(0);
 
@@ -67,11 +68,11 @@ export function Dashboard({ api, onOpen, onBrowse, refresh }: DashboardProps) {
     const count = (status?: Status) => api.list({ page: 1, limit: 1, ...(status ? { status } : {}) }, signal);
     Promise.all([
       count(),
-      api.list({ page: 1, limit: 6, status: 'pending', sortField: 'date', sortDirection: 'asc' }, signal),
+      api.list({ page: 1, limit: 4, status: 'pending', sortField: 'date', sortDirection: 'asc' }, signal),
       count('under_consideration'),
       count('approved'),
       count('rejected'),
-      api.list({ page: 1, limit: 6, status: 'approved', start_date: new Date().toISOString(), sortField: 'date', sortDirection: 'asc' }, signal)
+      api.list({ page: 1, limit: 4, status: 'approved', start_date: new Date().toISOString(), sortField: 'date', sortDirection: 'asc' }, signal)
     ]).then(([total, pending, underConsideration, approved, rejected, upcoming]) => {
       if (!live || signal.aborted) return;
       setState({
@@ -108,16 +109,16 @@ export function Dashboard({ api, onOpen, onBrowse, refresh }: DashboardProps) {
     <section aria-labelledby="dashboard-title">
       <header className="page-heading">
         <div>
-          <p className="eyebrow">Admin workspace</p>
+          <p className="eyebrow">Proposal management</p>
           <h1 id="dashboard-title">Overview</h1>
-          <p className="muted">Monitor submissions, review progress and upcoming approved events.</p>
+          <p className="muted">Review event requests and keep track of the approved festival schedule.</p>
         </div>
         <div className="page-actions">
           <button type="button" className="button button-secondary" onClick={() => setRetry(value => value + 1)} disabled={state.kind === 'loading'}>
             <RefreshCcw size={17} aria-hidden="true" /> Refresh
           </button>
-          <button type="button" className="button button-primary" onClick={() => onBrowse()}>
-            Review proposals <ArrowRight size={17} aria-hidden="true" />
+          <button type="button" className="button button-primary" onClick={() => onBrowse('pending')}>
+            Review pending proposals <ArrowRight size={17} aria-hidden="true" />
           </button>
         </div>
       </header>
@@ -149,7 +150,7 @@ export function Dashboard({ api, onOpen, onBrowse, refresh }: DashboardProps) {
         <div className="dashboard-grid">
           <section className="panel dashboard-stack" aria-labelledby="pending-title">
             <header className="panel-header">
-              <div><p className="eyebrow">Action required</p><h2 id="pending-title">Review queue</h2><p className="muted"><span className="panel-count">{number(state.data.counts.pending)}</span> pending proposals, earliest event first</p></div>
+              <div><p className="eyebrow">Action required</p><h2 id="pending-title">Review queue</h2><p className="muted"><span className="panel-count">{number(state.data.counts.pending)}</span> pending proposals · showing the next {state.data.pending.length}</p></div>
               <button type="button" className="button button-ghost" onClick={() => onBrowse('pending')}>View queue <ArrowRight size={16} aria-hidden="true" /></button>
             </header>
             {state.data.pending.length === 0 ? (
@@ -161,8 +162,8 @@ export function Dashboard({ api, onOpen, onBrowse, refresh }: DashboardProps) {
 
           <section className="panel dashboard-stack" aria-labelledby="schedule-title">
             <header className="panel-header">
-              <div><p className="eyebrow">Indian Standard Time</p><h2 id="schedule-title">Upcoming events</h2><p className="muted"><span className="panel-count">{number(state.data.upcomingCount)}</span> approved events scheduled</p></div>
-              <button type="button" className="button button-ghost" onClick={() => onBrowse('approved')}>View approved <ArrowRight size={16} aria-hidden="true" /></button>
+              <div><p className="eyebrow">Schedule · IST</p><h2 id="schedule-title">Upcoming events</h2><p className="muted"><span className="panel-count">{number(state.data.upcomingCount)}</span> approved events · showing the next {state.data.upcoming.length}</p></div>
+              <button type="button" className="button button-ghost" onClick={onSchedule}>View schedule <ArrowRight size={16} aria-hidden="true" /></button>
             </header>
             {state.data.upcoming.length === 0 ? (
               <div className="empty-state"><CalendarDays size={28} aria-hidden="true" /><strong>Nothing scheduled yet</strong><p className="muted">Approved future events will appear here.</p></div>

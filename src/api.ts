@@ -1,4 +1,4 @@
-import type {AdminApi,AuthPort,Audit,Conflict,List,ListParams,Proposal,StatusUpdate,LogisticsUpdate} from './contracts';
+import type {AdminApi,AuthPort,Audit,Conflict,List,ListParams,Proposal,StatusUpdate,LogisticsUpdate,ProposalDocument} from './contracts';
 export class ApiError extends Error {
   constructor(readonly status:number,readonly code:string,message:string,readonly details?:unknown){super(message);this.name='ApiError'}
 }
@@ -52,6 +52,15 @@ export function createApi(rawOrigin:string,auth:AuthPort,sessionLost:()=>void,fe
     proposal:(id,signal)=>json<Proposal>('/proposal/'+urlId(id),signal),
     history:(id,signal)=>json<Audit[]>('/admin/proposal/'+urlId(id)+'/history',signal),
     async logo(id,signal){const r=await request('/proposal/'+urlId(id)+'/logo',signal);if(!r.ok)throw new ApiError(r.status,'LOGO_UNAVAILABLE','Logo unavailable');const mime=r.headers.get('Content-Type')?.split(';')[0];if(!mime||!['image/png','image/jpeg','image/webp'].includes(mime))throw new Error('Unexpected logo format');return r.blob()},
+    documents:(id,signal)=>json<ProposalDocument[]>('/proposal/'+urlId(id)+'/documents',signal),
+    async document(id,kind,signal){
+      if(kind!=='budget'&&kind!=='event_description')throw new Error('Unsupported attachment type');
+      const r=await request('/proposal/'+urlId(id)+'/documents/'+kind,signal);
+      if(!r.ok)throw new ApiError(r.status,'DOCUMENT_UNAVAILABLE','Attachment unavailable');
+      const mime=r.headers.get('Content-Type')?.split(';')[0];
+      if(!mime||!['application/pdf','application/msword','application/vnd.openxmlformats-officedocument.wordprocessingml.document'].includes(mime))throw new Error('Unexpected document format');
+      return r.blob();
+    },
     status:(id,body:StatusUpdate)=>json<Proposal>('/admin/proposal/'+urlId(id)+'/status',undefined,body),
     logistics:(id,body:LogisticsUpdate)=>json<Proposal>('/admin/proposal/'+urlId(id)+'/logistics',undefined,body),
     featured:(id,rank)=>json<Proposal>('/admin/proposal/'+urlId(id)+'/featured',undefined,{featured_rank:rank})
