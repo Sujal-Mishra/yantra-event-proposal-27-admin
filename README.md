@@ -27,6 +27,16 @@ The main entry restores a Neon session and then checks GET /api/v1/admin/status.
 
 The club-side proposal editing policy is intentionally unchanged in this work. Eliminating edits after submission is a separate backend task.
 
+## Faculty-facing usability
+
+- Overview prioritizes pending reviews and the next approved events, with direct links to the full queue and schedule.
+- The proposals list has a prominent search and status filter; advanced filters are optional. On small screens, proposals become labeled cards instead of requiring horizontal table scrolling.
+- Workspace URLs use hash navigation to support browser history and direct links; opening a proposal preserves the current list's filters and page. Only authenticated administrators are allowed into the workspace, including via direct links.
+- The proposal summary provides venue, start time (IST) and expected capacity at a glance. The complete VTOP registration, format, fee and contact fields and authenticated budget/event-description attachment downloads use the existing backend contract. Unsaved review, logistics and rank changes are labeled, and leaving or refreshing requires confirmation.
+- Larger text and controls, a keyboard skip link, visible focus, textual status labels and reduced-motion support improve usability without adding third-party UI dependencies.
+
+The backend contract, permissions, and venue conflict override remain unchanged. Capacity remains read-only. The synthetic preview remains separate from the production bundle.
+
 ## Synthetic preview and testing
 
 With the Vite development server running, open `/tests/preview.html`. This intentionally isolated demo is clearly marked, uses fictional proposals and an in-memory API that cannot contact the real backend. Query `?role=denied` or `?session=none` for access denial/sign-in fixtures. Reloading resets preview changes. The production entry does not import the preview module and the Vite build contains no fixture records.
