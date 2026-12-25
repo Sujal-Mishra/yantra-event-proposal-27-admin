@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {timelineRows,focusedHours,clock,dateShift} from '../src/venueSchedule.ts';
+import {timelineRows,focusedHours,clock,dateShift} from '../src/lib/venueSchedule.ts';
 const date='2027-02-15';
 const base={event_title:'Fixture',cc_name:'Test',type:'workshop',preferred_venue:'SJT 101',expected_capacity:50};
 const at=time=>date+'T'+time+':00+05:30';

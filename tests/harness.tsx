@@ -1,11 +1,9 @@
+'use client';
 // Development-only synthetic preview. Not imported by the production entry.
-import {createRoot} from 'react-dom/client';
-import {App} from '../src/App';
-import {createApi} from '../src/api';
-import type {AccessEvent,AccessGrant,AuthPort,Audit,EventType,Proposal,Status} from '../src/contracts';
-import type {VenueRecord,VenueWindowInput,VenueInput} from '../src/venueRegistry';
-import '../src/styles.css';
-import '../src/faculty.css';
+import {App} from '../src/components/App';
+import {createApi} from '../src/lib/api';
+import type {AccessEvent,AccessGrant,AuthPort,Audit,EventType,Proposal,Status} from '../src/lib/contracts';
+import type {VenueRecord,VenueWindowInput,VenueInput} from '../src/lib/venueRegistry';
 const search=new URLSearchParams(window.location.search);
 let active=search.get('session')!=='none';
 const permitted=search.get('role')!=='denied';
@@ -24,7 +22,7 @@ if(search.get('venueDirectory')==='demo'){
 
 
 const identity={name:'Demo Organizer',email:'organizer@example.invalid'};
-const auth:AuthPort={session:async()=>active?identity:null,signIn:async()=>{active=true},signOut:async()=>{active=false},token:async()=>{if(!active)throw new Error('No fixture session');return 'synthetic-token'}};
+const auth:AuthPort={session:async()=>active?identity:null,signIn:async()=>{active=true;return false},signOut:async()=>{active=false},token:async()=>{if(!active)throw new Error('No fixture session');return 'synthetic-token'}};
 const titles=['Neural Buildathon','Robotics Arena','Signal & Circuit','Design Systems Lab','Cloud Quest','The Algorithm Sprint','Data Stories','Build for Good','Secure by Design','Mars Mission Lab','Open Source Evening','Product Design Studio','Hardware Hack','Code Relay','Future of AI','Systems Thinking','Web Performance Lab','Logic & Language'];
 const clubs=['Robotics & Systems','Digital Design Society','Computing Forum','Data Lab','Cyber Guild','Innovation Circle'];
 const types:EventType[]=['hackathon','tech_competition','workshop','tech_talk'];
@@ -213,4 +211,4 @@ const fixtureFetch:typeof fetch=async(input,init)=>{
  return failure(404,'NOT_FOUND','Unknown action');
 };
 const api=createApi(window.location.origin,auth,()=>window.dispatchEvent(new Event('yantra:session-lost')),fixtureFetch);
-createRoot(document.getElementById('root')!).render(<App auth={auth} api={api} preview/>);
+export function PreviewHarness(){return <App auth={auth} api={api} preview/>;}

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
 
-const base = process.env.YANTRA_PREVIEW_URL || 'http://127.0.0.1:5187';
+const base = process.env.YANTRA_PREVIEW_URL || 'http://localhost:3000';
 const driver = process.env.YANTRA_BROWSER_DRIVER;
 const executablePath = process.env.YANTRA_CHROME_EXECUTABLE;
 const date = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
@@ -14,7 +14,7 @@ test('Smart scheduling shows empty and successful search results, fills the draf
   try {
     const page=await browser.newPage({viewport:{width:1280,height:900}}), errors=[];
     page.on('pageerror',err=>errors.push(err.message));
-    await page.goto(`${base}/tests/preview.html?suggestionDate=${date}#/proposals?proposal=10000000-0000-4000-8000-000000000001`);
+    await page.goto(`${base}/preview?suggestionDate=${date}#/proposals?proposal=10000000-0000-4000-8000-000000000001`);
     await page.getByRole('heading',{name:'Find a suitable venue'}).waitFor();
     await page.getByLabel('Search from (IST)').fill(noAvailabilityDate);
     await page.getByRole('button',{name:'Find available slots'}).click();

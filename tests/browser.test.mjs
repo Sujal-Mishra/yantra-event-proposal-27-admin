@@ -2,14 +2,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {mkdir,readFile,readdir} from 'node:fs/promises';
+import {existsSync} from 'node:fs';
 import path from 'node:path';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
-const base=process.env.YANTRA_PREVIEW_URL||'http://127.0.0.1:5187';
+const base=process.env.YANTRA_PREVIEW_URL||'http://localhost:3000';
 const driver=process.env.YANTRA_BROWSER_DRIVER,executablePath=process.env.YANTRA_CHROME_EXECUTABLE;
 test('production output excludes the synthetic preview and fixture credentials',async()=>{
- const assets=await readdir(path.join(root,'dist','assets'));
- const scripts=await Promise.all(assets.filter(x=>x.endsWith('.js')).map(x=>readFile(path.join(root,'dist','assets',x),'utf8')));
+ const assets=await readdir(path.join(root,'.next','static','chunks'));
+ const scripts=await Promise.all(assets.filter(x=>x.endsWith('.js')).map(x=>readFile(path.join(root,'.next','static','chunks',x),'utf8')));
  assert.ok(scripts.length>0);
  for(const code of scripts){
   assert.equal(code.includes('Neural Buildathon'),false);
@@ -21,8 +22,7 @@ test('production output excludes the synthetic preview and fixture credentials',
   assert.equal(code.includes('Fixture Same-time Hall'),false);
   assert.equal(code.includes('Fixture Analytics Hall'),false);
  }
- const outputs=await readdir(path.join(root,'dist'));
- assert.equal(outputs.includes('tests'),false);
+ assert.equal(existsSync(path.join(root,'.next','server','app','preview.html')),false);
 });
 test('admin portal against isolated synthetic API: gate, totals, filters, conflict, logistics, rank, history and mobile',{skip:!driver||!executablePath,timeout:120000},async()=>{
  const {chromium}=await import(pathToFileURL(driver).href);
@@ -34,10 +34,10 @@ test('admin portal against isolated synthetic API: gate, totals, filters, confli
   context=await browser.newContext({viewport:{width:1440,height:1000}});
   const page=await context.newPage();
   const errors=[];page.on('pageerror',err=>errors.push(err.message));
-  await page.goto(base+'/tests/preview.html?role=denied#/proposals?proposal=10000000-0000-4000-8000-000000000001');
+  await page.goto(base+'/preview?role=denied#/proposals?proposal=10000000-0000-4000-8000-000000000001');
   await page.getByRole('heading',{name:'Access restricted.'}).waitFor();
   assert.equal(await page.getByText('Neural Buildathon',{exact:true}).count(),0);
-  await page.goto(base+'/tests/preview.html?session=none');
+  await page.goto(base+'/preview?session=none');
   await page.getByRole('heading',{name:'Welcome, organizer.'}).waitFor();
   await page.screenshot({path:path.join(output,'login-desktop.png')});
   await page.getByRole('button',{name:'Continue with Google'}).click();
@@ -126,10 +126,10 @@ test('Super Admin UI alone can grant and revoke access against isolated fixtures
  try{
    const page=await browser.newPage({viewport:{width:1280,height:900}}),errors=[];
    page.on('pageerror',err=>errors.push(err.message));
-   await page.goto(base+'/tests/preview.html#/access');
+   await page.goto(base+'/preview#/access');
    await page.getByRole('heading',{name:'Overview',exact:true}).waitFor();
    assert.equal(await page.getByRole('button',{name:'Admin access',exact:true}).count(),0);
-   await page.goto(base+'/tests/preview.html?role=super#/access');
+   await page.goto(base+'/preview?role=super#/access');
    await page.getByRole('heading',{name:'Admin access',exact:true}).waitFor();
    await page.getByText('Super Admin · Protected',{exact:false}).waitFor();
    await page.getByLabel('Institutional email').fill('new-admin@vit.ac.in');
@@ -158,7 +158,7 @@ test('venue planner renders eight bookings, exact capacity, clashes, date and fi
  try{
    const page=await browser.newPage({viewport:{width:1440,height:1000}}),errors=[];
    page.on('pageerror',err=>errors.push(err.message));
-   await page.goto(base+'/tests/preview.html?timeline=demo#/schedule');
+   await page.goto(base+'/preview?timeline=demo#/schedule');
    await page.getByRole('heading',{name:'Schedule',exact:true}).waitFor();
    await page.locator('.venue-booking').first().waitFor();
    assert.equal(await page.locator('.venue-booking').count(),8);
@@ -204,7 +204,7 @@ test('right-click smart scheduling on a conflicting Gantt booking moves only its
  try{
   const page=await browser.newPage({viewport:{width:1440,height:900}}),errors=[];
   page.on('pageerror',err=>errors.push(err.message));
-  await page.goto(base+'/tests/preview.html?timeline=demo&quickVenue=1#/schedule');
+  await page.goto(base+'/preview?timeline=demo&quickVenue=1#/schedule');
   const cloud=page.getByRole('button',{name:/Open Cloud Quest/});
   await cloud.waitFor();
   assert.equal(await page.locator('.venue-booking.is-clash').count(),2);
@@ -234,7 +234,7 @@ test('analytics renders server aggregates, controls date range, handles unknown 
  try{
   const page=await browser.newPage({viewport:{width:1440,height:900}}),errors=[];
   page.on('pageerror',err=>errors.push(err.message));
-  await page.goto(base+'/tests/preview.html?analytics=demo#/analytics');
+  await page.goto(base+'/preview?analytics=demo#/analytics');
   await page.getByRole('heading',{name:'Analytics',exact:true}).waitFor();
   const metrics=page.locator('.analytics-metric');
   await metrics.first().waitFor();

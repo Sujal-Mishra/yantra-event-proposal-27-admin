@@ -1,6 +1,6 @@
 # YANTRA '27 — Admin portal
 
-An administrator-facing proposal review frontend built with React, TypeScript, Vite and the existing Neon Auth SDK. The backend remains the source of truth. This is not the student registration system and contains no parallel database or approval logic.
+An administrator-facing proposal review frontend built with Next.js (App Router), React, TypeScript and the existing Neon Auth SDK. The backend remains the source of truth. This is not the student registration system and contains no parallel database or approval logic.
 
 ## Local setup
 
@@ -10,9 +10,9 @@ cp .env.example .env.local
 npm run dev
 ```
 
-Set `VITE_API_URL` to the **origin** of the existing Express API (for example http://localhost:8080) and `VITE_NEON_AUTH_URL` to the managed Neon Auth endpoint from the existing Yantra branch. These are public frontend settings, not database or OAuth credentials. Register the frontend origin in both the backend CORS allowlist and Neon trusted domains. Enable Microsoft only after its OAuth provider is configured. Production uses verified institutional OAuth credentials and HTTPS.
+Set `NEXT_PUBLIC_API_URL` to the **origin** of the existing Express API (for example http://localhost:8080) and `NEXT_PUBLIC_NEON_AUTH_URL` to the managed Neon Auth endpoint from the existing Yantra branch. These are public frontend settings, not database or OAuth credentials. Register the frontend origin in both the backend CORS allowlist and Neon trusted domains. Enable Microsoft only after its OAuth provider is configured. Production uses verified institutional OAuth credentials and HTTPS.
 
-The main entry restores a Neon session and then checks GET /api/v1/admin/status. No dashboard or proposal record is shown until the server returns isAdmin=true. Every protected call requests a fresh access JWT from the SDK and sends it as a bearer token. Unauthorized responses clear the workspace. No JWT, private proposal records, or demo credentials are stored in localStorage.
+The Next.js entry restores a Neon session and then checks GET /api/v1/admin/status. No dashboard or proposal record is shown until the server returns isAdmin=true. Every protected call requests a fresh access JWT from the SDK and sends it as a bearer token. Unauthorized responses clear the workspace. No JWT, private proposal records, or demo credentials are stored in localStorage.
 
 ## Review workflow
 
@@ -39,14 +39,14 @@ Existing admin permissions and explicit overlap override remain; the venue regis
 
 ## Synthetic preview and testing
 
-With the Vite development server running, open `/tests/preview.html`. This intentionally isolated demo is clearly marked, uses fictional proposals and an in-memory API that cannot contact the real backend. Query `?role=denied` or `?session=none` for access denial/sign-in fixtures. Reloading resets preview changes. The production entry does not import the preview module and the Vite build contains no fixture records.
+With the Next.js development server running, open `/preview`. This intentionally isolated demo is clearly marked, uses fictional proposals and an in-memory API that cannot contact the real backend. Query `?role=denied` or `?session=none` for access denial/sign-in fixtures. Reloading resets preview changes. The preview route is only included in development; the production build contains no preview route or fixture records.
 
 ```sh
 npm run typecheck
 npm run build
 ```
 
-For the browser integration check, set YANTRA_BROWSER_DRIVER to the absolute path to Playwright Core's index.mjs and YANTRA_CHROME_EXECUTABLE to an installed Chromium/Chrome executable. Run the Vite server at 127.0.0.1:5187, then `npm test`. No real OAuth or private event records are used by the test.
+For the browser integration check, set YANTRA_BROWSER_DRIVER to the absolute path to Playwright Core's index.mjs and YANTRA_CHROME_EXECUTABLE to an installed Chromium/Chrome executable. Run the Next.js dev server at localhost:3000, then `npm test`. No real OAuth or private event records are used by the test.
 
 Backend contract: https://github.com/Sujal-Mishra/yantra-event-proposal-27/blob/dev/docs/API.md
 
@@ -55,7 +55,7 @@ Production auth, API hosting, CORS/trusted origins, live administrator identity 
 ### Venue planner
 The Schedule view defaults to a read-only, date-based Gantt chart in IST. It fetches the authorized `GET /api/v1/admin/schedule` projection, not mock proposal data. Venue and event-type filters, custom hour windows, click-to-review, clash markers, a compact agenda, and the existing upcoming list are available. Cross-midnight bookings are clipped to the selected date; adjacent bookings are not conflicts. Venue labels combine registered inventory and approved legacy proposals. Event blocks show expected participants; inventory rows show configured seating capacity. A hall without configured availability must not be considered available.
 
-The fixture URL `/tests/preview.html?timeline=demo#/schedule` is an isolated developer-only view with eight sample bookings. It is excluded from the production bundle.
+The fixture URL `/preview?timeline=demo#/schedule` is an isolated developer-only view with eight sample bookings. It is excluded from the production bundle.
 
 ### Venue registry and smart scheduling
 
@@ -63,7 +63,7 @@ The **Venues** workspace connects to the authenticated venue registry API. Recor
 
 In a proposal's Logistics panel, **Find available slots** searches 1, 3 or 7 days for rooms that fit expected attendance and the existing event duration. Suggested logistics are drafts only; saving and approval trigger fresh transactional backend validation. Venue edits use the record's latest revision to detect competing changes. No fabricated inventory or fallback mock data is included in the production bundle.
 
-Deploy the additive backend migration and new API first, then the frontend. Browser tests in `tests/preview.html` are isolated fixture-only checks.
+Deploy the additive backend migration and new API first, then the frontend. Browser tests in `/preview` are isolated fixture-only checks.
 
 Right-click an approved bar in Schedule (or press Shift+F10 on the focused bar) to open same-time venue alternatives. The Smart scheduling button in the agenda provides the same action on touch devices. Compare capacity, building and equipment and explicitly confirm a different venue. The dedicated venue-change API never modifies event timing or attendance and rejects stale or newly unavailable assignments. The chart refreshes after a successful move.
 
