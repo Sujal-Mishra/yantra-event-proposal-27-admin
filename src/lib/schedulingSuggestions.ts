@@ -9,6 +9,7 @@ export interface ScheduleSuggestion {
   venue_name: string;
   building: string;
   capacity: number;
+  equipment?: string[];
   start_at: string;
   end_at: string;
   shift_minutes: number;

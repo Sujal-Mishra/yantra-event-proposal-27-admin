@@ -1,4 +1,5 @@
 import type {Status} from './contracts';
+import {isIsoDate} from './time';
 export type AnalyticsStatusCounts=Record<Status,number>;
 export interface AnalyticsGroup {
   label:string;total:number;statuses:AnalyticsStatusCounts;expected_attendance:number;
@@ -19,7 +20,7 @@ export interface AnalyticsResult {
 }
 export type AnalyticsRange={from:string;to:string};
 export function validAnalyticsRange(range:AnalyticsRange){
-  if(!/^\d{4}-\d{2}-\d{2}$/.test(range.from)||!/^\d{4}-\d{2}-\d{2}$/.test(range.to))return false;
+  if(!isIsoDate(range.from)||!isIsoDate(range.to))return false;
   const start=Date.parse(range.from+'T00:00:00Z'),end=Date.parse(range.to+'T00:00:00Z');
   return Number.isFinite(start)&&Number.isFinite(end)&&end>=start&&end-start<31*86400000;
 }

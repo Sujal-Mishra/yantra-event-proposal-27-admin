@@ -1,18 +1,31 @@
 import type { EventType } from './contracts';
+import { isIsoDate } from './time';
 
 export interface ScheduleBooking {
   id:string;event_title:string;cc_name:string;type:EventType;
-  preferred_venue:string;start_at:string;end_at:string;expected_capacity:number;
+  preferred_venue:string;start_at:string;end_at:string;expected_capacity:number;movable?:boolean;
 }
-export interface ScheduleInventory {id:string;name:string;building:string;capacity:number;availability:{start_at:string;end_at:string}[]}
-export interface ScheduleDay { date:string;events:ScheduleBooking[];venues:string[];inventory?:ScheduleInventory[] }
+export interface ScheduleInventory {id:string;name:string;building:string;capacity:number;active:boolean;availability:{start_at:string;end_at:string}[]}
+export interface ScheduleDay { date:string;events:ScheduleBooking[];venues:string[];inventory:ScheduleInventory[] }
 export const MINUTES=1440;
 export function dayStart(date:string){return Date.parse(date+'T00:00:00+05:30')}
 export function dateShift(date:string,days:number){
+  if(!isIsoDate(date)||!Number.isFinite(days)||!Number.isInteger(days))return '';
   const value=new Date(Date.parse(date+'T00:00:00Z')+days*86400000);
-  return value.toISOString().slice(0,10);
+  if(Number.isNaN(value.valueOf()))return '';
+  const result=value.toISOString().slice(0,10);
+  return isIsoDate(result)?result:'';
 }
-export function venueKey(name:string){return name.trim().replace(/\s+/g,' ').toLocaleLowerCase('en-IN')||'unassigned'}
+export function venueKey(name:string){return name.trim().replace(/\s+/gu,' ').toLowerCase()||'unassigned'}
+export function spansDays(booking:Pick<ScheduleBooking,'start_at'|'end_at'>){
+  const start=new Date(booking.start_at),end=new Date(booking.end_at);
+  if(Number.isNaN(start.valueOf())||Number.isNaN(end.valueOf()))return false;
+  return dayStart(istDateOf(start))!==dayStart(istDateOf(end));
+}
+function istDateOf(date:Date){
+  const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(date).map(x=>[x.type,x.value]));
+  return p.year+'-'+p.month+'-'+p.day;
+}
 export function venueLabel(name:string){return name.trim().replace(/\s+/g,' ')||'Unassigned venue'}
 export function clock(minutes:number){return String(Math.floor(minutes/60)).padStart(2,'0')+':'+String(Math.floor(minutes%60)).padStart(2,'0')}
 export function windowMinutes(date:string,booking:ScheduleBooking){

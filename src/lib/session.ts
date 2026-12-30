@@ -1,4 +1,4 @@
-import { errorMessage } from './api';
+import { ApiError, errorMessage } from './api';
 import type { AdminApi, AuthPort, Identity, Provider } from './contracts';
 
 export type Gate = 'checking' | 'signed-out' | 'authorized' | 'denied' | 'expired' | 'error';
@@ -81,8 +81,9 @@ export class SessionStore {
   private async runVerify() {
     const current = ++this.generation;
     this.update({ gate: 'checking', notice: '' });
+    let user: Identity | null = null;
     try {
-      const user = await this.auth.session();
+      user = await this.auth.session();
       if (current !== this.generation) return;
       if (!user) {
         this.update({ gate: 'signed-out', identity: null, superAdmin: false });
@@ -97,11 +98,17 @@ export class SessionStore {
       this.update({ gate: 'authorized', identity: user, superAdmin: role.isSuperAdmin === true, notice: '' });
     } catch (error) {
       if (current !== this.generation) return;
-      this.update({ gate: 'error', identity: null, superAdmin: false, notice: errorMessage(error) });
+      if (error instanceof ApiError && error.status === 401) {
+        this.sessionLost();
+        return;
+      }
+      this.update({ gate: 'error', identity: user ?? this.state.identity, superAdmin: false, notice: errorMessage(error) });
     }
   }
 
   sessionLost() {
+    if (this.state.gate === 'expired' && !this.state.identity) return;
+    this.api.reset?.();
     ++this.generation;
     this.checking = null;
     this.operating = false;
@@ -139,7 +146,11 @@ export class SessionStore {
         this.update({ superAdmin: role.isSuperAdmin === true });
     } catch (error) {
       if (current !== this.generation) return;
-      this.update({ gate: 'error', identity: null, superAdmin: false, notice: errorMessage(error) });
+      if (error instanceof ApiError && error.status === 401) {
+        this.sessionLost();
+        return;
+      }
+      this.update({ gate: 'error', identity: this.state.identity, superAdmin: false, notice: errorMessage(error) });
     }
   }
 
@@ -173,6 +184,7 @@ export class SessionStore {
     this.operating = true;
     this.redirecting = false;
     this.clearRedirectTimer();
+    this.api.reset?.();
     ++this.generation;
     this.checking = null;
     this.update({ gate: 'signed-out', identity: null, superAdmin: false, notice: '', busy: true });

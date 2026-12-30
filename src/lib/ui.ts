@@ -39,7 +39,7 @@ export const statusLabel: Record<string, string> = {
   pending: 'Pending review',
   under_consideration: 'Under consideration',
   approved: 'Approved',
-  rejected: 'Rejected',
+  rejected: 'Changes requested',
 };
 
 export const typeLabel: Record<string, string> = {
