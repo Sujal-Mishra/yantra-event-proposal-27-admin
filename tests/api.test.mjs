@@ -92,7 +92,7 @@ test('only FORBIDDEN triggers permission loss and admin/status is exempt', async
   await assert.rejects(()=>status.api.accessRole());
   assert.equal(status.stats().permissionLost,0);
 });
-test('dedupes GETs, invalidates in-flight GETs on mutation and reset, and allows explicit retry', async () => {
+test('dedupes GETs, detaches pending GETs on mutation, and aborts them on reset', async () => {
   const resolvers=[];
   const fetcher=(url,init)=>new Promise((resolve,reject)=>{
     init?.signal?.addEventListener('abort',()=>reject(new DOMException('Aborted','AbortError')),{once:true});
@@ -103,8 +103,7 @@ test('dedupes GETs, invalidates in-flight GETs on mutation and reset, and allows
   const first=api.options(),second=api.options();
   await tick();
   assert.equal(stats().calls,1);
-  const resolveFirst=resolvers.shift();
-  resolveFirst();
+  resolvers.shift()();
   const [one,two]=await Promise.all([first,second]);
   assert.deepEqual(one,{url:'https://api.example.org/api/v1/admin/options'});
   assert.deepEqual(two,one);
@@ -114,11 +113,12 @@ test('dedupes GETs, invalidates in-flight GETs on mutation and reset, and allows
   assert.equal(stats().calls,3);
   resolvers[1]();
   await moved;
-  await assert.rejects(()=>pending,error=>isAbortError(error));
-  const pending2=api.options();await tick();
-  assert.equal(stats().calls,4);
+  resolvers[0]();
+  await pending;
+  const fresh=api.list({page:1});await tick();
+  assert.equal(stats().calls,4,'new GET must not reuse a pre-mutation in-flight request');
   api.reset?.();
-  await assert.rejects(()=>pending2,error=>isAbortError(error));
+  await assert.rejects(()=>fresh,error=>isAbortError(error));
 });
 test('normalizes binary MIME types and rejects mismatches', async () => {
   const ok=makeApi({fetcher:async()=>new Response(new Blob(['png'],{type:'image/png'}),{headers:{'Content-Type':' IMAGE/PNG ; charset=binary'}})});
@@ -135,21 +135,26 @@ test('captures Retry-After on failures and rejects missing pair analytics', asyn
   assert.equal(analytics.stats().calls,0);
 });
 
-test('invalidates pending GETs after failed mutations and preserves 401 error bodies', async () => {
-  let getResolve;
+test('detaches pending GETs after failed mutations and preserves 401 error bodies', async () => {
+  const resolvers=[];
   const fetcher=(url,init)=>{
     if(init.method==='PUT')return Promise.resolve(failure(409,'WRITE_CONFLICT','conflict'));
     return new Promise((resolve,reject)=>{
       init.signal?.addEventListener('abort',()=>reject(new DOMException('Aborted','AbortError')),{once:true});
-      getResolve=()=>resolve(success({ok:true}));
+      resolvers.push(()=>resolve(success({ok:true})));
     });
   };
   const pendingApi=makeApi({fetcher});
   const pending=pendingApi.api.list({page:1});
   await new Promise(resolve=>setTimeout(resolve,0));
   await assert.rejects(()=>pendingApi.api.featured('00000000-0000-4000-8000-000000000001',1),error=>error.code==='WRITE_CONFLICT');
-  await assert.rejects(()=>pending,error=>isAbortError(error));
-  assert.equal(typeof getResolve,'function');
+  const fresh=pendingApi.api.list({page:1});
+  await new Promise(resolve=>setTimeout(resolve,0));
+  assert.equal(pendingApi.stats().calls,3,'failed mutation detaches the old in-flight GET');
+  resolvers[0]();
+  assert.deepEqual(await pending,{ok:true});
+  resolvers[1]();
+  assert.deepEqual(await fresh,{ok:true});
   const expired=makeApi({fetcher:async()=>failure(401,'UNAUTHORIZED','Token expired')});
   await assert.rejects(()=>expired.api.options(),error=>error instanceof ApiError&&error.status===401&&error.code==='UNAUTHORIZED'&&error.message==='Token expired');
   assert.equal(expired.stats().sessionLost,1);

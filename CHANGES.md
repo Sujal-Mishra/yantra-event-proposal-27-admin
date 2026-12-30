@@ -141,3 +141,23 @@ PRs #1–#3) and hardens the portal's runtime, tests, tooling and documentation.
 - `npm run lint`, `npm run typecheck`, `npm run test:unit`, `npm run build`,
   `npm run test:build`, `npm run test:browser` with dev server
   (`YANTRA_REQUIRE_BROWSER=1`), `npm run verify`.
+
+## UI interaction fixes
+
+- Pending GETs are detached rather than aborted on mutation/conflict, preventing
+  stuck skeletons and stale shared-cache reuse; reset/401 still aborts all.
+- Proposal mutations sync only clean form sections, preserve drafts on
+  serialization-only conflicts, cancel stale focus refreshes, and no longer
+  cancel in-progress downloads on unrelated mutations.
+- `Clear filters` ignores route-provided default status; non-super `#/access`
+  redirects with `replaceState`; busy saves disable navigation/refresh/sign-out
+  and clear mobile backdrop on resize; Restore no longer clears the Grant draft.
+- Scheduling date label wraps only the input; missing venue-options API is
+  terminal; overnight conflict times show the end date.
+- Venue date changes clear discarded dirty state and stale-date data; saves apply
+  returned form/windows immediately; focus returns after save/reload; overnight
+  blocking bookings show end date.
+- Analytics clears stale validation errors on success, retries status-0 network
+  errors, and offers Default range for dirty drafts.
+- OAuth clears stale return hashes on hashless/failed sign-in.
+- Added API and browser regression tests for these flows.

@@ -128,6 +128,10 @@ test('Super Admin UI alone can grant and revoke access against isolated fixtures
    await page.getByText('Admin access revoked.',{exact:true}).waitFor();
    await page.getByRole('button',{name:'Restore',exact:true}).waitFor();
    await page.getByText('Revoked: new-admin@vit.ac.in',{exact:true}).waitFor();
+   await page.getByLabel('Institutional email').fill('draft@vit.ac.in');
+   await page.getByRole('button',{name:'Restore',exact:true}).click();
+   await page.getByText('Admin access granted.',{exact:true}).waitFor();
+   assert.equal(await page.getByLabel('Institutional email').inputValue(),'draft@vit.ac.in');
    await page.setViewportSize({width:390,height:844});
    await page.waitForFunction(()=>document.querySelector('.sidebar').getBoundingClientRect().right<=1);
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));
@@ -315,6 +319,39 @@ test('venue availability conflicts list the blocking approved bookings',{skip:br
     const alert=page.getByRole('alert').filter({hasText:'Robotics Arena'});
     await alert.getByText('Robotics Arena',{exact:true}).waitFor();
     await alert.getByText(/expected/).waitFor();
+    assert.deepEqual(errors,[]);
+  }finally{await browser.close()}
+});
+
+
+test('route-provided status is not treated as an active filter until changed',{skip:browserSkip,timeout:60000},async()=>{
+  const browser=await launchBrowser();
+  try{
+    const page=await browser.newPage({viewport:{width:1280,height:900}}),errors=[];
+    page.on('pageerror',err=>errors.push(err.message));
+    await page.goto(base+'/preview#/proposals?status=pending');
+    await page.getByRole('heading',{name:'Proposals',exact:true}).waitFor();
+    await page.locator('.data-table tbody tr').first().waitFor();
+    assert.equal(await page.getByRole('button',{name:'Clear filters'}).isDisabled(),true);
+    await page.getByRole('combobox',{name:'Filter by status'}).selectOption('approved');
+    assert.equal(await page.getByRole('button',{name:'Clear filters'}).isEnabled(),true);
+    await page.getByRole('button',{name:'Clear filters'}).click();
+    assert.equal(await page.getByRole('combobox',{name:'Filter by status'}).inputValue(),'pending');
+    assert.equal(await page.getByRole('button',{name:'Clear filters'}).isDisabled(),true);
+    assert.deepEqual(errors,[]);
+  }finally{await browser.close()}
+});
+test('non-super administrators are redirected away from a directly opened access route',{skip:browserSkip,timeout:60000},async()=>{
+  const browser=await launchBrowser();
+  try{
+    const page=await browser.newPage({viewport:{width:1280,height:900}}),errors=[];
+    page.on('pageerror',err=>errors.push(err.message));
+    await page.goto(base+'/preview');
+    await page.getByRole('heading',{name:'Overview',exact:true}).waitFor();
+    await page.evaluate(()=>{window.location.hash='#/access';});
+    await page.waitForFunction(()=>window.location.hash==='#/overview');
+    await page.getByRole('heading',{name:'Overview',exact:true}).waitFor();
+    assert.equal(await page.getByText('This page requires Super Admin access.').count(),0);
     assert.deepEqual(errors,[]);
   }finally{await browser.close()}
 });
