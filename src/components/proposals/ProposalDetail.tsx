@@ -117,10 +117,11 @@ function Attachments({api,id,revision}:{api:AdminApi;id:string;revision:number})
   useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
   useEffect(()=>{
     const controller=new AbortController();
-    setDocuments(null);setError('');setDownloadError(null);setDownloading(null);
+    setDocuments(null);setError('');setDownloadError(null);
     api.documents(id,controller.signal).then(items=>{if(!controller.signal.aborted)setDocuments(items);}).catch(err=>{if(!controller.signal.aborted&&!isAbortError(err))setError(errorMessage(err));});
-    return()=>{controller.abort();downloadController.current?.abort();};
+    return()=>{controller.abort();};
   },[api,id,retry,revision]);
+  useEffect(()=>()=>{downloadController.current?.abort();},[id]);
   async function download(item:ProposalDocument){
     if(downloadController.current)return;
     const controller=new AbortController();downloadController.current=controller;setDownloading(item.kind);setDownloadError(null);
@@ -265,11 +266,16 @@ function LoadedDetail({api,proposal:initial,onBack,onChanged,onGuardChange,backL
   function resetConflict(){setConflict(null);setConfirmed(false);}
   function resetMessage(){setNotice(null);setFailure(null);resetConflict();}
   async function reloadAfterConflict(kind:Mutation['kind'],message:string){
+    refreshId.current++;
     const wasDecisionDirty=decisionDirty,wasLogisticsDirty=logisticsDirty,wasRankDirty=rankDirty;
     const latest=await api.proposal(proposal.id).catch(()=>null);
     if(!mounted.current)return;
     resetConflict();
     if(!latest){setFailure({kind,text:message});return;}
+    if(latest.updated_at===proposal.updated_at){
+      setFailure({kind,text:'Another change was saved at the same time. Please retry.'});
+      return;
+    }
     setProposal(latest);
     if(kind==='decision'||!wasDecisionDirty){setDecision(latest.status);setNote(latest.admin_note??'');}
     if(kind==='logistics'||!wasLogisticsDirty){setVenue(latest.preferred_venue);setStart(istInput(latest.start_at));setEnd(istInput(latest.end_at));setChosenSuggestion(null);}
@@ -291,7 +297,8 @@ function LoadedDetail({api,proposal:initial,onBack,onChanged,onGuardChange,backL
   async function mutate(action:Mutation,force=false){
     if(lock.current)return;
     if(force&&action.kind==='featured')return;
-    lock.current=true;
+    lock.current=true;refreshId.current++;
+    const wasDecisionDirty=decisionDirty,wasLogisticsDirty=logisticsDirty,wasRankDirty=rankDirty;
     setBusy(action.kind);setFailure(null);setNotice(null);
     if(!force)resetConflict();
     try {
@@ -301,9 +308,9 @@ function LoadedDetail({api,proposal:initial,onBack,onChanged,onGuardChange,backL
       else updated=await api.featured(proposal.id,action.rank);
       if(!mounted.current){onChanged();return;}
       setProposal(updated);
-      if(action.kind==='decision'){setDecision(updated.status);setNote(updated.admin_note??'');if(!logisticsDirty){setVenue(updated.preferred_venue);setStart(istInput(updated.start_at));setEnd(istInput(updated.end_at));setChosenSuggestion(null);}}
-      if(action.kind==='logistics'){setChosenSuggestion(null);setVenue(updated.preferred_venue);setStart(istInput(updated.start_at));setEnd(istInput(updated.end_at));}
-      if(action.kind==='featured')setRank(updated.featured_rank===null?'':String(updated.featured_rank));
+      if(action.kind==='decision'||!wasDecisionDirty){setDecision(updated.status);setNote(updated.admin_note??'');}
+      if(action.kind==='logistics'||!wasLogisticsDirty){setChosenSuggestion(null);setVenue(updated.preferred_venue);setStart(istInput(updated.start_at));setEnd(istInput(updated.end_at));}
+      if(action.kind==='featured'||!wasRankDirty)setRank(updated.featured_rank===null?'':String(updated.featured_rank));
       resetConflict();
       setRevision(n=>n+1);
       setNotice({kind:action.kind,text:action.kind==='decision'?'Review decision saved.':action.kind==='logistics'?'Event logistics updated.':'Featured rank updated.'});

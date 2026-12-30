@@ -49,14 +49,18 @@ export function createInstitutionalAuth(url:string):AuthPort{
    },
    async signIn(provider:Provider){
      try{
-       if(typeof window!=='undefined'&&window.location.hash){
-         try{window.sessionStorage.setItem(returnHashKey,window.location.hash);}catch{}
+       if(typeof window!=='undefined'){
+         try{
+           if(window.location.hash)window.sessionStorage.setItem(returnHashKey,window.location.hash);
+           else window.sessionStorage.removeItem(returnHashKey);
+         }catch{}
        }
        const callbackURL=typeof window==='undefined'?undefined:window.location.origin+window.location.pathname;
        const {error}=await client.signIn.social({provider,...(callbackURL?{callbackURL}:{})});
        if(error)throw error;
        return true;
      }catch(error){
+       if(typeof window!=='undefined'){try{window.sessionStorage.removeItem(returnHashKey);}catch{}}
        if(error instanceof AuthError)throw error;
        throw new AuthError('network','Institutional login could not be started. Check the connection and retry.');
      }

@@ -18,6 +18,8 @@ const formatCount = (n: number) => n.toLocaleString('en-IN');
 export function VenueManagement({ api, onGuardChange, onChanged }: { api: AdminApi; onGuardChange: (value: { dirty: boolean; busy: boolean }) => void; onChanged: () => void }) {
   const [date, setDate] = useState(todayIST);
   const [data, setData] = useState<VenueRegistryDay | null>(null);
+  const dataRef = useRef<VenueRegistryDay | null>(null);
+  dataRef.current = data;
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [form, setForm] = useState<VenueForm | null>(null);
   const [windows, setWindows] = useState<WindowForm[]>([]);
@@ -60,7 +62,11 @@ export function VenueManagement({ api, onGuardChange, onChanged }: { api: AdminA
       setData(result);
       const previous = result.venues.find(v => v.id === selectedRef.current);
       setSelection(previous ?? null);
-    }).catch(err => { if (!controller.signal.aborted && !isAbortError(err)) failRequest(err); })
+    }).catch(err => {
+      if (controller.signal.aborted || isAbortError(err)) return;
+      failRequest(err);
+      if (dataRef.current?.date && dataRef.current.date !== date) { dataRef.current = null; setData(null); setSelection(null); }
+    })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
   }, [api, date, revision]);
@@ -113,8 +119,8 @@ export function VenueManagement({ api, onGuardChange, onChanged }: { api: AdminA
         return { ...current, venues: exists ? current.venues.map(v => v.id === saved.id ? { ...v, ...saved, availability: v.availability } : v) : [...current.venues, { ...saved, availability: [] }] };
       });
       setSelectedId(saved.id); selectedRef.current = saved.id;
-      setForm(current => current ? { ...current, revision: saved.updated_at } : current);
-      setMetadataDirty(false); setNotice('Venue saved.'); setRevision(n => n + 1); onChanged();
+      setForm(current => current ? { ...current, name: saved.name, building: saved.building, capacity: String(saved.capacity), equipment: saved.equipment.join('\n'), active: saved.active, revision: saved.updated_at } : current);
+      setMetadataDirty(false); setNotice('Venue saved.'); setEditorRequest(n => n + 1); setRevision(n => n + 1); onChanged();
     });
   }
   function saveAvailability(e: FormEvent) {
@@ -138,17 +144,19 @@ export function VenueManagement({ api, onGuardChange, onChanged }: { api: AdminA
       if (!mounted.current) return;
       setData(current => current ? { ...current, venues: current.venues.map(v => v.id === saved.id ? { ...v, ...saved } : v) } : current);
       setForm(current => current ? { ...current, revision: saved.updated_at } : current);
-      setAvailabilityDirty(false); setNotice('Availability saved.'); setRevision(n => n + 1); onChanged();
+      setWindows(saved.availability.map(w => ({ key: ++sequence.current, start: istInput(w.start_at), end: istInput(w.end_at) })));
+      setAvailabilityDirty(false); setNotice('Availability saved.'); setEditorRequest(n => n + 1); setRevision(n => n + 1); onChanged();
     });
   }
-  function changeDate(value: string) { if (!value || !isIsoDate(value) || value === date || !canDiscard()) return; clearFeedback(); setDate(value); }
+  function changeDate(value: string) { if (!value || !isIsoDate(value) || value === date || !canDiscard()) return; setMetadataDirty(false); setAvailabilityDirty(false); clearFeedback(); setDate(value); }
   const visible = (data?.venues ?? []).filter(v => [v.name, v.building, ...v.equipment].join(' ').toLowerCase().includes(search.trim().toLowerCase()));
   const sectionHead = 'flex flex-wrap items-center justify-between gap-3 border-b border-[#e9ebec] pb-3 mb-4';
   const nextDate = dateShift(date, 1) || date;
-  const reloadLatest = () => { if (!canDiscard()) return; clearFeedback(); setRevision(n => n + 1); };
+  const loadedDate = data?.date ?? date;
+  const reloadLatest = () => { if (!canDiscard()) return; setMetadataDirty(false); setAvailabilityDirty(false); clearFeedback(); setEditorRequest(n => n + 1); setRevision(n => n + 1); };
   const errorBanner = error ? <div className={ui.error + ' grid gap-2'} role="alert">
     <span>{error}</span>
-    {!!conflict?.bookings.length && <ul className="grid list-disc gap-1 pl-4 text-[12px]">{conflict.bookings.map(booking => <li key={booking.id}><strong className="font-medium">{booking.event_title}</strong> · {dateLabel(booking.start_at)} {timeLabel(booking.start_at)}–{timeLabel(booking.end_at)} IST{booking.expected_capacity != null ? ` · ${booking.expected_capacity.toLocaleString('en-IN')} expected` : ''}</li>)}</ul>}
+    {!!conflict?.bookings.length && <ul className="grid list-disc gap-1 pl-4 text-[12px]">{conflict.bookings.map(booking => { const startDay = dateLabel(booking.start_at), endDay = dateLabel(booking.end_at); return <li key={booking.id}><strong className="font-medium">{booking.event_title}</strong> · {startDay} {timeLabel(booking.start_at)}–{endDay !== startDay ? endDay + ' ' : ''}{timeLabel(booking.end_at)} IST{booking.expected_capacity != null ? ` · ${booking.expected_capacity.toLocaleString('en-IN')} expected` : ''}</li>; })}</ul>}
     {errorCode === 'VENUE_VERSION_CONFLICT' && <button type="button" className={ui.btn + ' ' + ui.btnSecondary + ' justify-self-start'} disabled={busy} onClick={reloadLatest}>Reload latest</button>}
   </div> : null;
 
@@ -156,7 +164,7 @@ export function VenueManagement({ api, onGuardChange, onChanged }: { api: AdminA
     <header className={ui.pageHeading + ' mb-0'}>
       <div><h1 className={ui.pageTitle}>Venue management</h1><p className={ui.pageSub}>Rooms, seating capacity and opening hours in IST.</p></div>
       <div className="flex flex-wrap items-center gap-2">
-        <button className={ui.btn + ' ' + ui.btnSecondary} type="button" disabled={busy || loading} onClick={() => { if (canDiscard()) { clearFeedback(); setRevision(n => n + 1); } }}><RefreshCw size={14}/> Refresh</button>
+        <button className={ui.btn + ' ' + ui.btnSecondary} type="button" disabled={busy || loading} onClick={() => { if (canDiscard()) { setMetadataDirty(false); setAvailabilityDirty(false); clearFeedback(); setRevision(n => n + 1); } }}><RefreshCw size={14}/> Refresh</button>
         <button id="registry-add-venue" className={ui.btn + ' ' + ui.btnPrimary} type="button" disabled={busy || loading || !data || !api.saveVenue} aria-controls="registry-editor" aria-expanded={!!form && !selectedId} onClick={e => add(e.currentTarget)}><Plus size={15}/> Add venue</button>
       </div>
     </header>
@@ -178,7 +186,7 @@ export function VenueManagement({ api, onGuardChange, onChanged }: { api: AdminA
         <label className={ui.label}>Equipment (one item per line)<textarea className={ui.textarea} rows={4} value={form.equipment} disabled={busy || loading || !data || availabilityDirty} onChange={e => update('equipment', e.target.value)}/></label>
         <button type="submit" className={ui.btn + ' ' + ui.btnPrimary + ' justify-self-start'} disabled={busy || loading || !data || !metadataDirty || availabilityDirty || !api.saveVenue}>{busy ? 'Saving…' : 'Save venue details'}</button>
       </form>
-      {selected && <div className="mt-[18px] border-t border-[#e9ebec] pt-4"><h3 className="mb-1 text-[13.5px] font-medium text-[#495057]">Opening hours · {date}</h3><label className={ui.label + ' my-2.5 max-w-[280px]'}>Opening hours date (IST)<input className={ui.input} type="date" value={date} onChange={e => changeDate(e.target.value)} disabled={busy || loading}/></label><p className="mb-3 text-[11.5px] leading-normal text-[#878a99]">Define non-overlapping ranges for this IST date. Existing approved bookings, including past-day bookings, must remain covered. To cover up to midnight, end at 00:00 on the next day.</p>
+      {selected && <div className="mt-[18px] border-t border-[#e9ebec] pt-4"><h3 className="mb-1 text-[13.5px] font-medium text-[#495057]">Opening hours · {loadedDate}</h3><label className={ui.label + ' my-2.5 max-w-[280px]'}>Opening hours date (IST)<input className={ui.input} type="date" value={date} onChange={e => changeDate(e.target.value)} disabled={busy}/></label><p className="mb-3 text-[11.5px] leading-normal text-[#878a99]">Define non-overlapping ranges for this IST date. Existing approved bookings, including past-day bookings, must remain covered. To cover up to midnight, end at 00:00 on the next day.</p>
         <form onSubmit={saveAvailability} className="grid gap-3">
           {windows.length === 0 && <p className="text-[12px] text-[#878a99]">No bookable hours are configured for this date.</p>}
           {windows.map((w, i) => <div key={w.key} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-end gap-2.5 rounded border border-[#eff2f7] bg-[#f9fbfc] p-2.5 max-[820px]:grid-cols-1">
@@ -192,7 +200,7 @@ export function VenueManagement({ api, onGuardChange, onChanged }: { api: AdminA
     </section>}
     <section className="rounded bg-white p-5 shadow-[0_1px_2px_rgba(56,65,74,0.15)] max-[820px]:p-4">
       <header className={sectionHead}><div><h2 className={ui.panelTitle}>Venue directory</h2><p className={ui.panelSub}>{data ? formatCount(data.venues.length) + ' registered · ' + formatCount(data.venues.filter(v => v.active).length) + ' active' : 'Rooms added by administrators'}</p></div></header>
-      <div className="mb-4 grid grid-cols-2 gap-3 max-[820px]:grid-cols-1"><label className={ui.label}>Search venues<input className={ui.input} type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder="Name, building or equipment"/></label><label className={ui.label}>Availability date (IST)<input className={ui.input} type="date" value={date} onChange={e => changeDate(e.target.value)} disabled={busy || loading}/></label></div>
+      <div className="mb-4 grid grid-cols-2 gap-3 max-[820px]:grid-cols-1"><label className={ui.label}>Search venues<input className={ui.input} type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder="Name, building or equipment"/></label><label className={ui.label}>Availability date (IST)<input className={ui.input} type="date" value={date} onChange={e => changeDate(e.target.value)} disabled={busy}/></label></div>
       {loading ? <VenueCardsSkeleton/> : data && visible.length === 0 ? <div className={ui.empty}><Building2 size={22} className="text-[#adb5bd]"/><strong className="text-[13px] font-medium text-[#495057]">{data.venues.length ? 'No matching venues' : 'No venues registered yet'}</strong><p>{data.venues.length ? 'Try another search.' : 'Add a confirmed campus venue to start planning.'}</p></div> :
         <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,240px),1fr))] gap-3.5">{visible.map(v => <article className={'flex min-w-0 flex-col gap-2 rounded border bg-white p-4 shadow-[0_1px_2px_rgba(56,65,74,0.08)] max-[820px]:p-3.5 ' + (selectedId === v.id ? 'selected border-[#2e3191] ring-1 ring-[#2e3191]' : 'border-[#e9ebec]')} key={v.id}>
           <div className="flex items-start gap-2"><div className="min-w-0 flex-1"><h3 className="break-words text-[13.5px] font-medium text-[#495057]">{v.name}</h3><p className="mt-0.5 break-words text-[11.5px] text-[#878a99]">{v.building}</p></div><span className={'status-badge inline-flex items-center rounded px-2 py-1 text-[11px] font-medium leading-tight whitespace-nowrap ' + (v.active ? 'bg-[#e9eaf8] text-[#242873]' : 'bg-[#fde8e4] text-[#cc563d]')}>{v.active ? 'Active' : 'Archived'}</span></div>

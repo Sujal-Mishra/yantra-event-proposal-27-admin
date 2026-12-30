@@ -110,11 +110,13 @@ export function AnalyticsTab({api,refresh}:{api:AdminApi;refresh:number}){
   const [appliedRange,setAppliedRange]=useState<AnalyticsRange|null>(null);
   const [draft,setDraftState]=useState<AnalyticsRange>(()=>({from:'',to:''}));
   const draftDirty=useRef(false);
+  const [draftDirtyFlag,setDraftDirtyFlag]=useState(false);
   const [data,setData]=useState<AnalyticsResult|null>(null),[loading,setLoading]=useState(true);
   const [error,setError]=useState<{message:string;retryable:boolean}|null>(null),[filterError,setFilterError]=useState('');
   const [revision,setRevision]=useState(0);
   const requestId=useRef(0);
-  function setDraft(next:AnalyticsRange,dirty=true){draftDirty.current=dirty;setDraftState(next);setFilterError('');}
+  function markDirty(value:boolean){draftDirty.current=value;setDraftDirtyFlag(value);}
+  function setDraft(next:AnalyticsRange,dirty=true){markDirty(dirty);setDraftState(next);setFilterError('');}
   useEffect(()=>{
     const id=++requestId.current,controller=new AbortController();
     let timedOut=false,activeRequest=true;
@@ -124,7 +126,7 @@ export function AnalyticsTab({api,refresh}:{api:AdminApi;refresh:number}){
     api.analytics(appliedRange??undefined,controller.signal).then(next=>{
       if(id!==requestId.current||controller.signal.aborted)return;
       setData(next);
-      if(!draftDirty.current)setDraftState({from:next.range.from,to:next.range.to});
+      if(!draftDirty.current){setDraftState({from:next.range.from,to:next.range.to});setFilterError('');}
     }).catch(err=>{
       if(id!==requestId.current)return;
       if(controller.signal.aborted&&!timedOut)return;
@@ -143,7 +145,7 @@ export function AnalyticsTab({api,refresh}:{api:AdminApi;refresh:number}){
     event.preventDefault();
     const problem=rangeError(draft);
     if(problem){setFilterError(problem);return}
-    setFilterError('');draftDirty.current=false;setAppliedRange({...draft});
+    setFilterError('');markDirty(false);setAppliedRange({...draft});
   }
   function preset(days:number){
     if(!isIsoDate(draft.from)){setFilterError('Enter a valid From date first.');return}
@@ -151,16 +153,20 @@ export function AnalyticsTab({api,refresh}:{api:AdminApi;refresh:number}){
     if(!to){setFilterError('Choose an inclusive range of 1–31 days.');return}
     const next={from:draft.from,to},problem=rangeError(next);
     if(problem){setFilterError(problem);return}
-    setDraftState(next);draftDirty.current=false;setFilterError('');setAppliedRange(next);
+    setDraftState(next);markDirty(false);setFilterError('');setAppliedRange(next);
   }
-  function useDefault(){draftDirty.current=false;setFilterError('');setAppliedRange(null)}
+  function useDefault(){
+    markDirty(false);setFilterError('');
+    if(appliedRange)setAppliedRange(null);
+    else if(data)setDraftState({from:data.range.from,to:data.range.to});
+  }
   const zone=data?.range.time_zone==='Asia/Kolkata'?'IST':data?.range.time_zone;
   return <section className="grid gap-4" aria-labelledby="analytics-title" aria-busy={loading}>
     <header className={ui.pageHeading}><div><h1 id="analytics-title" className={ui.pageTitle}>Analytics</h1><p className={ui.pageSub}>Proposal outcomes, attendance and venue utilization.</p></div><button type="button" className={ui.btn+' '+ui.btnSecondary} onClick={()=>setRevision(n=>n+1)}><RefreshCw size={14} aria-hidden="true"/> Refresh</button></header>
     <form noValidate className={ui.card+' grid grid-cols-[minmax(140px,200px)_minmax(140px,200px)_minmax(0,1fr)] items-end gap-3 px-[18px] py-4 max-[1000px]:grid-cols-2 max-[820px]:p-3.5'} onSubmit={apply}>
       <label className={ui.label}>From (IST)<input type="date" className={ui.input} value={draft.from} aria-invalid={!!filterError} aria-describedby={filterError?'analytics-range-error':undefined} onChange={e=>setDraft({...draft,from:e.target.value})}/></label>
       <label className={ui.label}>To (IST)<input type="date" className={ui.input} value={draft.to} aria-invalid={!!filterError} aria-describedby={filterError?'analytics-range-error':undefined} onChange={e=>setDraft({...draft,to:e.target.value})}/></label>
-      <div className="flex flex-wrap gap-1.5 max-[1000px]:col-span-full"><button type="submit" className={ui.btn+' '+ui.btnPrimary}>Apply date range</button><button type="button" className={ui.btn+' '+ui.btnSecondary} disabled={!draft.from} onClick={()=>preset(1)}>1 day</button><button type="button" className={ui.btn+' '+ui.btnSecondary} disabled={!draft.from} onClick={()=>preset(7)}>7 days</button>{appliedRange&&<button type="button" className={ui.btn+' '+ui.btnSecondary} onClick={useDefault}>Default range</button>}</div>
+      <div className="flex flex-wrap gap-1.5 max-[1000px]:col-span-full"><button type="submit" className={ui.btn+' '+ui.btnPrimary}>Apply date range</button><button type="button" className={ui.btn+' '+ui.btnSecondary} disabled={!draft.from} onClick={()=>preset(1)}>1 day</button><button type="button" className={ui.btn+' '+ui.btnSecondary} disabled={!draft.from} onClick={()=>preset(7)}>7 days</button>{(appliedRange||draftDirtyFlag)&&<button type="button" className={ui.btn+' '+ui.btnSecondary} onClick={useDefault}>Default range</button>}</div>
       <p className="col-span-full text-[11.5px] text-[#878a99]">Event dates in IST · up to 31 days. The default range starts at the earliest upcoming event.</p>
       {filterError&&<div id="analytics-range-error" role="alert" className={ui.error+' col-span-full'}>{filterError}</div>}
     </form>

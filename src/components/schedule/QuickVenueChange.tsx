@@ -30,7 +30,7 @@ export function QuickVenueChange({api,booking,onClose,onMoved,onOpen,onGuardChan
   useEffect(()=>{
     const controller=new AbortController();
     setLoading(true);setError('');setResult(null);setSelected('');setPermanent(false);setClashes([]);
-    if(!api.venueOptions){setLoading(false);setError('Venue alternatives are unavailable. Refresh the page.');return}
+    if(!api.venueOptions){setLoading(false);setError('Venue alternatives are unavailable. Refresh the page.');setPermanent(true);return}
     api.venueOptions(booking.id,controller.signal).then(response=>{
       if(controller.signal.aborted)return;
       if(!sameBooking(booking,response.booking)){
@@ -93,7 +93,7 @@ export function QuickVenueChange({api,booking,onClose,onMoved,onOpen,onGuardChan
           <Skeleton className="h-5 w-14 rounded"/>
         </div>)}
       </div>}
-      {error&&<div className={ui.error+' grid gap-2'} role="alert"><div className="flex flex-wrap items-center gap-2"><AlertTriangle size={16}/> {error}</div>{clashes.length>0&&<ul className="grid list-disc gap-1 pl-4 text-[12px]">{clashes.map(clash=><li key={clash.id}><strong className="font-medium">{clash.event_title}</strong> · {dateLabel(clash.start_at)} {timeLabel(clash.start_at)}–{timeLabel(clash.end_at)} IST</li>)}</ul>}<div className="flex flex-wrap gap-2">{permanent?<button type="button" className={ui.btn+' '+ui.btnSecondary} disabled={busy} onClick={refreshOrClose}>{onRefreshSchedule?'Refresh schedule':'Close'}</button>:<button type="button" className={ui.btn+' '+ui.btnSecondary} disabled={busy} onClick={()=>setRevision(x=>x+1)}>Check again</button>}</div></div>}
+      {error&&<div className={ui.error+' grid gap-2'} role="alert"><div className="flex flex-wrap items-center gap-2"><AlertTriangle size={16}/> {error}</div>{clashes.length>0&&<ul className="grid list-disc gap-1 pl-4 text-[12px]">{clashes.map(clash=>{const startDay=dateLabel(clash.start_at),endDay=dateLabel(clash.end_at);return <li key={clash.id}><strong className="font-medium">{clash.event_title}</strong> · {startDay} {timeLabel(clash.start_at)}–{endDay!==startDay?endDay+' ':''}{timeLabel(clash.end_at)} IST</li>;})}</ul>}<div className="flex flex-wrap gap-2">{permanent?<button type="button" className={ui.btn+' '+ui.btnSecondary} disabled={busy} onClick={refreshOrClose}>{onRefreshSchedule?'Refresh schedule':'Close'}</button>:<button type="button" className={ui.btn+' '+ui.btnSecondary} disabled={busy} onClick={()=>setRevision(x=>x+1)}>Check again</button>}</div></div>}
       {result&&result.options.length>0&&<>
         <label className={ui.label}>Filter by venue, building or equipment<div className="relative flex items-center"><Search size={15} className="pointer-events-none absolute left-3 text-[#878a99]"/><input className={ui.input+' pl-9'} type="search" value={search} onChange={e=>{setSearch(e.target.value);setSelected('')}} disabled={busy} placeholder="e.g. projector"/></div></label>
         <p className="text-[12px] text-[#878a99]" role="status">{visible.length} suitable venue{visible.length===1?'':'s'} · best capacity fit first</p>

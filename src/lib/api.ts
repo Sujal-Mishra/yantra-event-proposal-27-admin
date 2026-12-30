@@ -116,7 +116,6 @@ interface PendingGet<T = unknown> {
   controller:AbortController;
   active:number;
   settled:boolean;
-  invalidated:boolean;
   promise:Promise<T>;
 }
 function withTimeout<T>(promise:Promise<T>,ms:number,onTimeout:()=>Error,signal?:AbortSignal):Promise<T>{
@@ -142,10 +141,9 @@ export function createApi(rawOrigin:string,auth:AuthPort,sessionLost:()=>void,fe
       entry.controller.abort();
     },0);
   }
-  function invalidatePendingGets(){
+  function detachPendingGets(){pendingGets.clear();}
+  function abortAllPendingGets(){
     for(const [key,entry] of pendingGets){
-      if(key==='/admin/status')continue;
-      entry.invalidated=true;
       pendingGets.delete(key);
       entry.controller.abort();
     }
@@ -181,7 +179,7 @@ export function createApi(rawOrigin:string,auth:AuthPort,sessionLost:()=>void,fe
     let entry=pendingGets.get(key) as PendingGet<T>|undefined;
     if(!entry){
       const controller=new AbortController();
-      const created={key,controller,active:0,settled:false,invalidated:false} as PendingGet<T>;
+      const created={key,controller,active:0,settled:false} as PendingGet<T>;
       created.promise=load(controller.signal).finally(()=>{
         created.settled=true;
         if(pendingGets.get(key)===created)pendingGets.delete(key);
@@ -203,7 +201,7 @@ export function createApi(rawOrigin:string,auth:AuthPort,sessionLost:()=>void,fe
       if(error instanceof ApiError||isAbortError(error))throw error;
       const authError=error as {name?:string;kind?:string;message?:string};
       const signedOut=authError?.name==='AuthError'?authError.kind==='signed-out':/sign in|no fixture session|unauthori[sz]ed|not authenticated/i.test(authError?.message??'');
-      if(signedOut){invalidatePendingGets();sessionLost();throw new ApiError(401,'UNAUTHORIZED','Sign in required');}
+      if(signedOut){abortAllPendingGets();sessionLost();throw new ApiError(401,'UNAUTHORIZED','Sign in required');}
       throw new ApiError(0,'NETWORK_ERROR','The authentication service could not be reached. Please retry.');
     }
   }
@@ -223,7 +221,7 @@ export function createApi(rawOrigin:string,auth:AuthPort,sessionLost:()=>void,fe
     }finally{signal?.removeEventListener('abort',onAbort);}
   }
   function handleFailure(response:Response,path:string,code?:string){
-    if(response.status===401){invalidatePendingGets();sessionLost();}
+    if(response.status===401){abortAllPendingGets();sessionLost();}
     else if(response.status===403&&permissionLost&&path!=='/admin/status'&&code==='FORBIDDEN')permissionLost();
   }
   async function request(path:string,signal?:AbortSignal,body?:unknown){
@@ -237,7 +235,7 @@ export function createApi(rawOrigin:string,auth:AuthPort,sessionLost:()=>void,fe
       if(signal?.aborted)throw abortError();
       response=await send(path,signal,body,token);
     }
-    if(body!==undefined)invalidatePendingGets();
+    if(body!==undefined)detachPendingGets();
     return response;
   }
   async function json<T>(path:string,signal?:AbortSignal,body?:unknown):Promise<T>{
@@ -303,7 +301,7 @@ export function createApi(rawOrigin:string,auth:AuthPort,sessionLost:()=>void,fe
     status:(id,body:StatusUpdate)=>json<Proposal>('/admin/proposal/'+urlId(id)+'/status',undefined,body),
     logistics:(id,body:LogisticsUpdate)=>json<Proposal>('/admin/proposal/'+urlId(id)+'/logistics',undefined,body),
     featured:(id,rank)=>json<Proposal>('/admin/proposal/'+urlId(id)+'/featured',undefined,{featured_rank:rank}),
-    reset:invalidatePendingGets,
+    reset:abortAllPendingGets,
   };
   return api;
 }

@@ -20,7 +20,7 @@ export function AdminManagement({api,onGuardChange}:{api:AdminApi;onGuardChange:
  }
  useEffect(()=>{mounted.current=true;void refresh();return()=>{mounted.current=false;++generation.current;requestController.current?.abort()}},[api]);
  useEffect(()=>{onGuardChange({dirty:!!email.trim(),busy});return()=>onGuardChange({dirty:false,busy:false})},[email,busy,onGuardChange]);
- async function update(target:string,active:boolean){
+ async function update(target:string,active:boolean,fromForm=false){
    const normalized=target.trim().toLowerCase();
    if(operation.current||!api.setAdminAccess)return;
    if(!active&&!window.confirm('Revoke admin access for '+normalized+'?'))return;
@@ -28,7 +28,7 @@ export function AdminManagement({api,onGuardChange}:{api:AdminApi;onGuardChange:
    try{
      const result=await api.setAdminAccess(normalized,active);
      if(!mounted.current)return;
-     if(active)setEmail('');
+     if(fromForm&&email.trim().toLowerCase()===normalized)setEmail('');
      const changed='updated_at' in result;
      setNotice(changed?(active?'Admin access granted.':'Admin access revoked.'):'Admin access unchanged.');
      await refresh();
@@ -42,7 +42,7 @@ export function AdminManagement({api,onGuardChange}:{api:AdminApi;onGuardChange:
    </div>
    <div className={ui.card+' p-5 max-[820px]:p-4'}>
      <h2 className={ui.panelTitle}>Grant access</h2><p className={ui.panelSub+' mb-3'}>Enter a verified VIT email. No password is created here.</p>
-     <form onSubmit={e=>{e.preventDefault();void update(email,true)}} className="flex flex-wrap items-end gap-2.5">
+     <form onSubmit={e=>{e.preventDefault();void update(email,true,true)}} className="flex flex-wrap items-end gap-2.5">
        <label htmlFor="admin-email" className={ui.label+' min-w-[min(100%,260px)] flex-1'}>Institutional email<input id="admin-email" type="email" placeholder="name@vit.ac.in" required value={email} onChange={e=>setEmail(e.target.value)} disabled={busy} className={ui.input}/></label>
        <button type="submit" className={ui.btn+' '+ui.btnPrimary+' max-[820px]:w-auto'} disabled={busy||loading||!data||!email.trim()}><UserPlus size={15}/> Grant admin access</button>
      </form>

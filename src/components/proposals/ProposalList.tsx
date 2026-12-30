@@ -77,7 +77,8 @@ export function ProposalList({ api, onOpen, initialStatus, schedule = false, ref
   }
   function clearFilters() { setDraftSearch(''); setFilters(defaults(initialStatus, schedule)); }
   const searchActive=!!(draftSearch.trim()||filters.search);
-  const hasFilters = !!(searchActive || filters.type || filters.club || filters.fromDate || filters.overnight || (!schedule && filters.status) || filters.sort !== (schedule ? 'date:asc' : 'date:desc'));
+  const defaultStatus = schedule ? 'approved' : (initialStatus || '');
+  const hasFilters = !!(searchActive || filters.type || filters.club || filters.fromDate || filters.overnight || (!schedule && filters.status !== defaultStatus) || filters.sort !== (schedule ? 'date:asc' : 'date:desc'));
   const page = list?.pagination.page ?? filters.page;
   const totalPages = list?.pagination.totalPages ?? 0;
   const rowStart = list?.data.length ? (page - 1) * list.pagination.limit + 1 : 0;
