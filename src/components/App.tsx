@@ -12,6 +12,7 @@ import {ProposalDetail} from '@/components/proposals/ProposalDetail';
 import {Brand} from '@/components/Brand';
 import {AuthGate} from '@/components/auth/AuthGate';
 import {getSessionStore} from '@/lib/session';
+import {consumeReturnHash} from '@/lib/auth';
 import {readRoute,routeHash,type View,type WorkspaceRoute} from '@/lib/navigation';
 export {ConfigurationError} from '@/components/auth/AuthGate';
 
@@ -53,6 +54,8 @@ export function App({auth,api,microsoftEnabled=false,preview=false}:{auth:AuthPo
    return()=>{window.removeEventListener('popstate',onPop);window.removeEventListener('hashchange',onPop);window.removeEventListener('beforeunload',beforeUnload);};
  },[]);
  useEffect(()=>{
+   const restored=consumeReturnHash();
+   if(restored){const next=readRoute(restored);routeRef.current=next;setRoute(next);}
    store.start();
    const onLost=()=>store.sessionLost();
    const onPermission=()=>void store.recheckPermissions();

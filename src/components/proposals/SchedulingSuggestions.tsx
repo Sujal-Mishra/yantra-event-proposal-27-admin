@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowDownRight, CalendarSearch, Check, Clock3, MapPin, UsersRound } from 'lucide-react';
 import type { Proposal } from '@/lib/contracts';
-import { errorMessage } from '@/lib/api';
+import { errorMessage, isAbortError } from '@/lib/api';
 import { dateLabel, istInput, timeLabel, todayIST } from '@/lib/time';
 import type { ScheduleSuggestion, SuggestionParams, SuggestionResult } from '@/lib/schedulingSuggestions';
 import { ui } from '@/lib/ui';
@@ -43,7 +43,7 @@ export function SchedulingSuggestions({ proposal, load, onSelect, disabled = fal
     resetSearch();
     const controller = new AbortController(); request.current = controller; setLoading(true);
     try { const data = await load(proposal.id, { date, days, limit: 8 }, controller.signal); if (!controller.signal.aborted) setResult(data); }
-    catch (err) { if (!controller.signal.aborted) setError(errorMessage(err)); }
+    catch (err) { if (!controller.signal.aborted && !isAbortError(err)) setError(errorMessage(err)); }
     finally { if (!controller.signal.aborted) { request.current = null; setLoading(false); } }
   }
 
@@ -69,7 +69,7 @@ export function SchedulingSuggestions({ proposal, load, onSelect, disabled = fal
       {result.suggestions.length === 0 ? <div className="rounded border border-[#e9ebec] bg-white p-3" role="status">
         <strong className="block text-[12.5px] font-medium text-[#495057]">No suitable slots found</strong><p className="mt-1 text-[11.5px] leading-normal text-[#878a99]">No registered, active venue has both enough capacity and a free confirmed availability window. Try another date or review venue availability.</p>
       </div> : <>
-        <p className="text-[12px] font-medium text-[#242873]" role="status">{result.suggestions.length} match{result.suggestions.length === 1 ? '' : 'es'} · Best fit first</p>
+        <p className="text-[12px] font-medium text-[#242873]" role="status">{result.suggestions.length} match{result.suggestions.length === 1 ? '' : 'es'} · Closest to requested time first, then best seat fit</p>
         <ol className="m-0 grid list-none gap-2 p-0">{result.suggestions.map(item => {
           const key = suggestionKey(item), chosen = selected === key;
           return <li key={key} className={'suggestion-card grid gap-1.5 rounded border bg-white p-2.5 text-[12.5px] [overflow-wrap:anywhere] ' + (chosen ? 'is-selected border-[#2e3191] ring-1 ring-[#2e3191]' : 'border-[#e9ebec]')}>
@@ -77,6 +77,7 @@ export function SchedulingSuggestions({ proposal, load, onSelect, disabled = fal
             {item.building && <span className="pl-[22px] text-[11.5px] text-[#878a99]">{item.building}</span>}
             <span className="flex items-start gap-1.5 text-[11.5px] leading-snug text-[#878a99]"><Clock3 size={14} className="mt-0.5 shrink-0" aria-hidden="true"/>{displaySchedule(item)}</span>
             <span className="flex items-start gap-1.5 text-[11.5px] leading-snug text-[#878a99]"><UsersRound size={14} className="mt-0.5 shrink-0" aria-hidden="true"/> {item.capacity.toLocaleString('en-IN')} seats · {proposal.expected_capacity.toLocaleString('en-IN')} expected</span>
+            {(item.equipment??[]).length>0&&<span className="pl-[22px] text-[11.5px] leading-snug text-[#878a99]">{(item.equipment??[]).join(' · ')}</span>}
             <ul className="m-0 my-0.5 grid list-disc gap-0.5 pl-4 text-[11px] leading-normal text-[#878a99]">{item.reasons.map(reason => <li key={reason}>{reason}</li>)}</ul>
             <button type="button" className={ui.btn + ' ' + ui.btnSecondary + ' w-full justify-center'} disabled={disabled} onClick={() => { onSelect(item); setSelected(key); }}>{chosen ? <Check size={15} aria-hidden="true"/> : <ArrowDownRight size={15} aria-hidden="true"/>}{chosen ? 'Selected — edit or save' : 'Use this slot'}</button>
           </li>;

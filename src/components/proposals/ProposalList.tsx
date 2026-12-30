@@ -3,17 +3,17 @@ import { useEffect, useState } from 'react';
 import { AlertCircle, ArrowUpRight, CalendarDays, ChevronLeft, ChevronRight, ClipboardList, RefreshCcw, Search } from 'lucide-react';
 import type { AdminApi, EventType, List, ListParams, Proposal, Status } from '@/lib/contracts';
 import { statusLabels, typeLabels } from '@/lib/contracts';
-import { errorMessage } from '@/lib/api';
+import { errorMessage, isAbortError } from '@/lib/api';
 import { dateLabel, timeLabel, todayIST, upcomingCursor } from '@/lib/time';
 import { ui, statusBadge } from '@/lib/ui';
 import { SkeletonTable } from '@/components/Skeleton';
 
 interface ProposalListProps { api: AdminApi; onOpen: (id: string) => void; initialStatus?: Status; schedule?: boolean; refresh: number; scheduleAction?: React.ReactNode }
 type Sort = 'date:desc' | 'date:asc' | 'capacity:desc' | 'capacity:asc' | 'name:asc' | 'name:desc';
-interface Filters { search: string; status: Status | ''; type: EventType | ''; club: string; fromDate: string; sort: Sort; page: number }
+interface Filters { search: string; status: Status | ''; type: EventType | ''; club: string; fromDate: string; overnight: '' | 'yes' | 'no'; sort: Sort; page: number }
 const PAGE_SIZE = 15;
 function defaults(initialStatus: Status | undefined, schedule: boolean): Filters {
-  return { search: '', status: schedule ? 'approved' : initialStatus || '', type: '', club: '', fromDate: '', sort: schedule ? 'date:asc' : 'date:desc', page: 1 };
+  return { search: '', status: schedule ? 'approved' : initialStatus || '', type: '', club: '', fromDate: '', overnight: '', sort: schedule ? 'date:asc' : 'date:desc', page: 1 };
 }
 const sortOptions: [Sort, string][] = [
   ['date:desc', 'Date: latest first'], ['date:asc', 'Date: earliest first'],
@@ -23,7 +23,7 @@ const sortOptions: [Sort, string][] = [
 function requestParams(filters: Filters, schedule: boolean): ListParams {
   const [sortField, sortDirection] = filters.sort.split(':') as [NonNullable<ListParams['sortField']>, NonNullable<ListParams['sortDirection']>];
   const start_date = schedule ? (filters.fromDate && filters.fromDate > todayIST() ? filters.fromDate : upcomingCursor()) : (filters.fromDate || undefined);
-  return { page: filters.page, limit: PAGE_SIZE, search: filters.search || undefined, status: schedule ? 'approved' : (filters.status || undefined), type: filters.type || undefined, club: filters.club || undefined, start_date, sortField, sortDirection };
+  return { page: filters.page, limit: PAGE_SIZE, search: filters.search || undefined, status: schedule ? 'approved' : (filters.status || undefined), type: filters.type || undefined, club: filters.club || undefined, start_date, is_overnight: filters.overnight || undefined, ...(filters.search ? {} : { sortField, sortDirection }) };
 }
 function StatusBadge({ status }: { status: Status }) {
   return <span className={'status-badge inline-flex items-center rounded px-2 py-1 text-[11px] font-medium leading-tight whitespace-nowrap ' + (statusBadge[status] || 'bg-[#f3f6f9] text-[#495057]')}>{statusLabels[status]}</span>;
@@ -56,7 +56,7 @@ export function ProposalList({ api, onOpen, initialStatus, schedule = false, ref
     let live = true; const controller = new AbortController();
     setClubError(false);
     api.options(controller.signal).then(options => { if (live && !controller.signal.aborted) setClubs(options); })
-      .catch(() => { if (live && !controller.signal.aborted) setClubError(true); });
+      .catch(err => { if (live && !controller.signal.aborted && !isAbortError(err)) setClubError(true); });
     return () => { live = false; controller.abort(); };
   }, [api, refresh, clubRetry]);
 
@@ -68,15 +68,16 @@ export function ProposalList({ api, onOpen, initialStatus, schedule = false, ref
       const last = Math.max(1, data.pagination.totalPages);
       if (filters.page > last) { setFilters(current => current.page > last ? { ...current, page: last } : current); return; }
       setList(data);
-    }).catch(failure => { if (live && !controller.signal.aborted) setError(errorMessage(failure)); });
+    }).catch(failure => { if (live && !controller.signal.aborted && !isAbortError(failure)) setError(errorMessage(failure)); });
     return () => { live = false; controller.abort(); };
   }, [api, filters, schedule, refresh, retry]);
 
   function change<K extends keyof Omit<Filters, 'page'>>(key: K, value: Filters[K]) {
     setFilters(current => current[key] === value ? current : { ...current, [key]: value, page: 1 });
   }
-  function clearFilters() { setDraftSearch(''); setFilters(defaults(undefined, schedule)); }
-  const hasFilters = !!(draftSearch || filters.type || filters.club || filters.fromDate || (!schedule && filters.status) || filters.sort !== (schedule ? 'date:asc' : 'date:desc'));
+  function clearFilters() { setDraftSearch(''); setFilters(defaults(initialStatus, schedule)); }
+  const searchActive=!!(draftSearch.trim()||filters.search);
+  const hasFilters = !!(searchActive || filters.type || filters.club || filters.fromDate || filters.overnight || (!schedule && filters.status) || filters.sort !== (schedule ? 'date:asc' : 'date:desc'));
   const page = list?.pagination.page ?? filters.page;
   const totalPages = list?.pagination.totalPages ?? 0;
   const rowStart = list?.data.length ? (page - 1) * list.pagination.limit + 1 : 0;
@@ -116,12 +117,13 @@ export function ProposalList({ api, onOpen, initialStatus, schedule = false, ref
               <button type="button" className={ui.btn + ' ' + ui.btnSecondary + ' min-h-[36px] max-[820px]:justify-self-start'} onClick={clearFilters} disabled={!hasFilters}>Clear filters</button>
             </div>
             <details className="mt-3 border-t border-[#eff2f7] pt-2.5">
-              <summary className="w-fit cursor-pointer py-1 text-[12.5px] font-medium text-[#2e3191] hover:text-[#2e3191]">More filters {((filters.type||filters.club||filters.fromDate||filters.sort!==(schedule?'date:asc':'date:desc')))&&<span className="ml-1.5 rounded-sm bg-[#e9eaf8] px-1.5 py-0.5 text-[10.5px] font-medium text-[#242873]">Active</span>}</summary>
+              <summary className="w-fit cursor-pointer py-1 text-[12.5px] font-medium text-[#2e3191] hover:text-[#2e3191]">More filters {((filters.type||filters.club||filters.fromDate||filters.overnight||filters.sort!==(schedule?'date:asc':'date:desc')))&&<span className="ml-1.5 rounded-sm bg-[#e9eaf8] px-1.5 py-0.5 text-[10.5px] font-medium text-[#242873]">Active</span>}</summary>
               <div className="mt-2.5 flex flex-wrap items-end gap-3">
                 <label className={ui.label}><span>Event type</span><select aria-label="Filter by event type" className={ui.input} value={filters.type} onChange={event => change('type', event.target.value as EventType | '')}><option value="">All types</option>{Object.entries(typeLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
                 <label className={ui.label}><span>Club / chapter</span><select aria-label="Filter by club or chapter" className={ui.input} value={filters.club} onChange={event => change('club', event.target.value)}><option value="">All clubs</option>{filters.club && !clubs.includes(filters.club) && <option value={filters.club}>{filters.club}</option>}{clubs.map(club => <option key={club} value={club}>{club}</option>)}</select></label>
                 <label className={ui.label}><span>From date</span><input type="date" aria-label="Filter from date" className={ui.input} value={filters.fromDate} min={schedule ? todayIST() : undefined} onChange={event => change('fromDate', event.target.value)} /></label>
-                <label className={ui.label}><span>Sort by</span><select aria-label="Sort proposals" className={ui.input} value={filters.sort} onChange={event => change('sort', event.target.value as Sort)} disabled={!!filters.search}>{sortOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+                <label className={ui.label}><span>Overnight</span><select aria-label="Filter by overnight status" className={ui.input} value={filters.overnight} onChange={event => change('overnight', event.target.value as Filters['overnight'])}><option value="">All</option><option value="yes">Overnight</option><option value="no">Same day</option></select></label>
+                <label className={ui.label}><span>Sort by</span><select aria-label="Sort proposals" className={ui.input} value={filters.sort} onChange={event => change('sort', event.target.value as Sort)} disabled={searchActive}>{sortOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
               </div>
             </details>
           </form>
@@ -133,7 +135,7 @@ export function ProposalList({ api, onOpen, initialStatus, schedule = false, ref
         {list && <>
           <div className="mb-2.5 mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-[#eff2f7] pt-3" aria-live="polite">
             <h2 className="text-[13.5px] font-medium text-[#495057]">{list.pagination.total.toLocaleString('en-IN')} {schedule ? (list.pagination.total === 1 ? 'event' : 'events') : (list.pagination.total === 1 ? 'proposal' : 'proposals')}</h2>
-            <span className="text-[12px] text-[#878a99]">Showing {rowStart}-{Math.max(0, rowEnd)} of {list.pagination.total.toLocaleString('en-IN')}</span>
+            <div className="grid gap-0.5 text-right"><span className="text-[12px] text-[#878a99]">Showing {rowStart}-{Math.max(0, rowEnd)} of {list.pagination.total.toLocaleString('en-IN')}</span>{filters.search&&<span className="text-[11px] text-[#878a99]">Relevance-ranked search across all matching proposals.</span>}</div>
           </div>
           {list.data.length === 0 ? (
             <div className={ui.empty}>
