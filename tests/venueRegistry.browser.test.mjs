@@ -1,16 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {pathToFileURL} from 'node:url';
-
-const base=process.env.YANTRA_PREVIEW_URL||'http://localhost:3000';
-const driver=process.env.YANTRA_BROWSER_DRIVER,executablePath=process.env.YANTRA_CHROME_EXECUTABLE;
-test('venue registry: isolated creation, capacity, dated opening hours and mobile navigation',{skip:!driver||!executablePath,timeout:60000},async()=>{
- const {chromium}=await import(pathToFileURL(driver).href);
- const browser=await chromium.launch({headless:true,executablePath,args:['--disable-extensions','--no-first-run','--no-sandbox']});
+import {base,browserSkip,launchBrowser} from './browser-helper.mjs';
+test('venue registry: isolated creation, capacity, dated opening hours and mobile navigation',{skip:browserSkip,timeout:60000},async()=>{
+  const browser=await launchBrowser();
  const context=await browser.newContext({viewport:{width:1440,height:1000}});
  try{
   const page=await context.newPage();const errors=[];page.on('pageerror',err=>errors.push(err.message));
-  await page.goto(base+'/preview#/venues');
+  await page.goto(base+'/preview?registry=none#/venues');
   await page.getByRole('heading',{name:'Venue management'}).waitFor();
   await page.getByText('No venues registered yet').waitFor();
   await page.getByRole('button',{name:'Add venue'}).click();
@@ -54,9 +50,8 @@ test('venue registry: isolated creation, capacity, dated opening hours and mobil
  }finally{await context.close();await browser.close()}
 });
 
-test('Manage venue immediately reveals and focuses the editor from a six-card directory',{skip:!driver||!executablePath,timeout:60000},async()=>{
- const {chromium}=await import(pathToFileURL(driver).href);
- const browser=await chromium.launch({headless:true,executablePath,args:['--disable-extensions','--no-first-run','--no-sandbox']});
+test('Manage venue immediately reveals and focuses the editor from a six-card directory',{skip:browserSkip,timeout:60000},async()=>{
+  const browser=await launchBrowser();
  try{
   const page=await browser.newPage({viewport:{width:1440,height:860}}),errors=[];
   page.on('pageerror',err=>errors.push(err.message));
