@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run test:unit
+      - run: npm run build
+      - run: npm run test:build
+      - run: npm audit --omit=dev --audit-level=high
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Start preview dev server
+        run: npm run dev > /tmp/yantra-admin-dev.log 2>&1 &
+      - name: Wait for preview server
+        run: |
+          for i in $(seq 1 60); do
+            if curl -fsS http://localhost:3000/preview >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat /tmp/yantra-admin-dev.log
+          exit 1
+      - name: Run browser tests
+        env:
+          YANTRA_REQUIRE_BROWSER: '1'
+        run: npm run test:browser

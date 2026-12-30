@@ -4,11 +4,16 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "next dev -H localhost -p 3000",
+    "dev": "next dev -H ${HOST:-localhost} -p ${PORT:-3000}",
     "build": "next build",
-    "start": "next start -H localhost -p 3000",
+    "start": "next start -H ${HOST:-0.0.0.0} -p ${PORT:-3000}",
+    "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "node --test tests/*.test.mjs"
+    "test": "npm run test:unit",
+    "test:unit": "node --import tsx --test tests/time.test.mjs tests/analytics.test.mjs tests/venueSchedule.test.mjs tests/config.test.mjs tests/navigation.test.mjs tests/api.test.mjs tests/session.test.mjs tests/nextConfig.test.mjs tests/securityHeaders.test.mjs",
+    "test:browser": "node --test tests/browser.test.mjs tests/venueRegistry.browser.test.mjs tests/schedulingSuggestions.browser.test.mjs",
+    "test:build": "node scripts/check-build-output.mjs",
+    "verify": "npm run lint && npm run typecheck && npm run test:unit && npm run build && npm run test:build"
   },
   "dependencies": {
     "@neon/auth": "0.9.0",
@@ -18,11 +23,20 @@
     "react-dom": "19.3.1"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "24.10.1",
     "@types/react": "19.2.7",
     "@types/react-dom": "19.2.3",
+    "eslint": "^9.39.5",
+    "globals": "^15.15.0",
+    "playwright-core": "^1.66.1",
     "tailwindcss": "^4.3.5",
-    "typescript": "5.9.3"
+    "tsx": "^4.23.16",
+    "typescript": "5.9.3",
+    "typescript-eslint": "^8.77.0"
+  },
+  "engines": {
+    "node": "24.x"
   }
 }
