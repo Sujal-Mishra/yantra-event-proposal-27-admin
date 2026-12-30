@@ -1,32 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {fileURLToPath,pathToFileURL} from 'node:url';
-import {mkdir,readFile,readdir} from 'node:fs/promises';
-import {existsSync} from 'node:fs';
+import {fileURLToPath} from 'node:url';
+import {mkdir} from 'node:fs/promises';
 import path from 'node:path';
+import {base,browserSkip,launchBrowser} from './browser-helper.mjs';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
-const base=process.env.YANTRA_PREVIEW_URL||'http://localhost:3000';
-const driver=process.env.YANTRA_BROWSER_DRIVER,executablePath=process.env.YANTRA_CHROME_EXECUTABLE;
-test('production output excludes the synthetic preview and fixture credentials',async()=>{
- const assets=await readdir(path.join(root,'.next','static','chunks'));
- const scripts=await Promise.all(assets.filter(x=>x.endsWith('.js')).map(x=>readFile(path.join(root,'.next','static','chunks',x),'utf8')));
- assert.ok(scripts.length>0);
- for(const code of scripts){
-  assert.equal(code.includes('Neural Buildathon'),false);
-  assert.equal(code.includes('synthetic-token'),false);
-  assert.equal(code.includes('organizer@example.invalid'),false);
-  assert.equal(code.includes('Fixture Alternative Hall'),false);
-  assert.equal(code.includes('Fixture Workshop Room'),false);
-  assert.equal(code.includes('Fixture Directory Room'),false);
-  assert.equal(code.includes('Fixture Same-time Hall'),false);
-  assert.equal(code.includes('Fixture Analytics Hall'),false);
- }
- assert.equal(existsSync(path.join(root,'.next','server','app','preview.html')),false);
-});
-test('admin portal against isolated synthetic API: gate, totals, filters, conflict, logistics, rank, history and mobile',{skip:!driver||!executablePath,timeout:120000},async()=>{
- const {chromium}=await import(pathToFileURL(driver).href);
- const browser=await chromium.launch({headless:true,executablePath,args:['--disable-extensions','--no-first-run']});
+const istDate=offset=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(Date.now()+offset*86400000));
+const baseDate=istDate(30),prevDate=istDate(29),nextDate=istDate(31);
+test('admin portal against isolated synthetic API: gate, totals, filters, conflict, logistics, rank, history and mobile',{skip:browserSkip,timeout:120000},async()=>{
+  const browser=await launchBrowser();
  const output=path.join(root,'screenshots');
  await mkdir(output,{recursive:true});
  let context;
@@ -61,7 +44,7 @@ test('admin portal against isolated synthetic API: gate, totals, filters, confli
   await page.getByRole('button',{name:'Open Neural Buildathon'}).click();
   await page.getByRole('heading',{name:'Neural Buildathon',exact:true}).waitFor();
   await page.getByRole('heading',{name:'Attachments'}).waitFor();
-  await page.getByText('sample-budget.pdf',{exact:true}).waitFor();
+  await page.locator('section[aria-labelledby="attachments-title"]').getByText('sample-budget.pdf',{exact:true}).waitFor();
   const [attachment]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:'Download',exact:true}).click()]);
   assert.equal(attachment.suggestedFilename(),'sample-budget.pdf');
   assert.equal(await attachment.failure(),null);
@@ -89,6 +72,8 @@ test('admin portal against isolated synthetic API: gate, totals, filters, confli
   await page.getByRole('heading',{name:'Audit history'}).waitFor();
   await page.getByText('Review decision changed',{exact:true}).waitFor();
   await page.getByText('Logistics updated',{exact:true}).waitFor();
+  await page.getByText('Featured rank changed',{exact:true}).waitFor();
+  await page.getByText('Attachment changed',{exact:true}).waitFor();
   await page.evaluate(()=>window.scrollTo(0,0));
   await page.screenshot({path:path.join(output,'proposal-desktop.png'),fullPage:true});
   assert.ok(await page.locator('.proposal-logo').evaluate(el=>el.getBoundingClientRect().width<=80),'compact logo card');
@@ -120,9 +105,8 @@ test('admin portal against isolated synthetic API: gate, totals, filters, confli
  } finally {await context?.close();await browser.close()}
 });
 
-test('Super Admin UI alone can grant and revoke access against isolated fixtures',{skip:!driver||!executablePath,timeout:60000},async()=>{
- const {chromium}=await import(pathToFileURL(driver).href);
- const browser=await chromium.launch({headless:true,executablePath,args:['--disable-extensions','--no-first-run','--no-sandbox']});
+test('Super Admin UI alone can grant and revoke access against isolated fixtures',{skip:browserSkip,timeout:60000},async()=>{
+  const browser=await launchBrowser();
  try{
    const page=await browser.newPage({viewport:{width:1280,height:900}}),errors=[];
    page.on('pageerror',err=>errors.push(err.message));
@@ -144,6 +128,10 @@ test('Super Admin UI alone can grant and revoke access against isolated fixtures
    await page.getByText('Admin access revoked.',{exact:true}).waitFor();
    await page.getByRole('button',{name:'Restore',exact:true}).waitFor();
    await page.getByText('Revoked: new-admin@vit.ac.in',{exact:true}).waitFor();
+   await page.getByLabel('Institutional email').fill('draft@vit.ac.in');
+   await page.getByRole('button',{name:'Restore',exact:true}).click();
+   await page.getByText('Admin access granted.',{exact:true}).waitFor();
+   assert.equal(await page.getByLabel('Institutional email').inputValue(),'draft@vit.ac.in');
    await page.setViewportSize({width:390,height:844});
    await page.waitForFunction(()=>document.querySelector('.sidebar').getBoundingClientRect().right<=1);
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));
@@ -151,9 +139,8 @@ test('Super Admin UI alone can grant and revoke access against isolated fixtures
  }finally{await browser.close()}
 });
 
-test('venue planner renders eight bookings, exact capacity, clashes, date and filters on desktop and mobile',{skip:!driver||!executablePath,timeout:60000},async()=>{
- const {chromium}=await import(pathToFileURL(driver).href);
- const browser=await chromium.launch({headless:true,executablePath,args:['--disable-extensions','--no-first-run','--no-sandbox']});
+test('venue planner renders eight bookings, exact capacity, clashes, date and filters on desktop and mobile',{skip:browserSkip,timeout:60000},async()=>{
+  const browser=await launchBrowser();
  const output=path.join(root,'screenshots');await mkdir(output,{recursive:true});
  try{
    const page=await browser.newPage({viewport:{width:1440,height:1000}}),errors=[];
@@ -198,9 +185,8 @@ test('venue planner renders eight bookings, exact capacity, clashes, date and fi
  }finally{await browser.close()}
 });
 
-test('right-click smart scheduling on a conflicting Gantt booking moves only its venue',{skip:!driver||!executablePath,timeout:60000},async()=>{
- const {chromium}=await import(pathToFileURL(driver).href);
- const browser=await chromium.launch({headless:true,executablePath,args:['--disable-extensions','--no-first-run','--no-sandbox']});
+test('right-click smart scheduling on a conflicting Gantt booking moves only its venue',{skip:browserSkip,timeout:60000},async()=>{
+  const browser=await launchBrowser();
  try{
   const page=await browser.newPage({viewport:{width:1440,height:900}}),errors=[];
   page.on('pageerror',err=>errors.push(err.message));
@@ -228,9 +214,8 @@ test('right-click smart scheduling on a conflicting Gantt booking moves only its
  }finally{await browser.close()}
 });
 
-test('analytics renders server aggregates, controls date range, handles unknown utilization and mobile',{skip:!driver||!executablePath,timeout:60000},async()=>{
- const {chromium}=await import(pathToFileURL(driver).href);
- const browser=await chromium.launch({headless:true,executablePath,args:['--disable-extensions','--no-first-run','--no-sandbox']});
+test('analytics renders server aggregates, controls date range, handles unknown utilization and mobile',{skip:browserSkip,timeout:60000},async()=>{
+  const browser=await launchBrowser();
  try{
   const page=await browser.newPage({viewport:{width:1440,height:900}}),errors=[];
   page.on('pageerror',err=>errors.push(err.message));
@@ -244,15 +229,15 @@ test('analytics renders server aggregates, controls date range, handles unknown 
   assert.equal(await page.getByText('Technical',{exact:true}).count(),1);
   const venue=page.getByRole('row').filter({hasText:'Fixture Closed Analytics Hall'});
   await venue.getByText('No hours configured',{exact:true}).waitFor();
-  await page.getByLabel('From (IST)').fill('2027-02-16');
-  await page.getByLabel('To (IST)').fill('2027-02-14');
+  await page.getByLabel('From (IST)').fill(nextDate);
+  await page.getByLabel('To (IST)').fill(prevDate);
   await page.getByRole('button',{name:'Apply date range'}).click();
-  await page.getByText('Choose an inclusive range of 1–31 days.',{exact:true}).waitFor();
-  await page.getByLabel('To (IST)').fill('2027-02-16');
+  await page.getByText('From must be on or before To.',{exact:true}).waitFor();
+  await page.getByLabel('To (IST)').fill(nextDate);
   await page.getByRole('button',{name:'Apply date range'}).click();
   await page.waitForFunction(()=>document.querySelector('.analytics-metric strong')?.textContent==='0');
   assert.deepEqual(await metrics.locator('strong').allTextContents(),['0','0','0','—']);
-  await page.getByLabel('From (IST)').fill('2027-02-15');
+  await page.getByLabel('From (IST)').fill(baseDate);
   await page.getByRole('button',{name:'7 days',exact:true}).click();
   await page.waitForFunction(()=>document.querySelector('.analytics-metric strong')?.textContent==='3');
   assert.equal(await page.locator('.analytics-day').count(),7);
@@ -260,4 +245,113 @@ test('analytics renders server aggregates, controls date range, handles unknown 
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'analytics stays within mobile viewport');
   assert.deepEqual(errors,[]);
  }finally{await browser.close()}
+});
+
+
+test('archived rooms are excluded from schedule inventory while timing-locked events stay non-movable',{skip:browserSkip,timeout:60000},async()=>{
+  const browser=await launchBrowser();
+  try{
+    const page=await browser.newPage({viewport:{width:1440,height:1000}}),errors=[];
+    page.on('pageerror',err=>errors.push(err.message));
+    await page.goto(base+'/preview?timeline=demo&archived=1&lockedEvent=1#/schedule');
+    await page.getByRole('heading',{name:'Schedule',exact:true}).waitFor();
+    await page.locator('.venue-booking').first().waitFor();
+    assert.equal(await page.locator('.venue-label').filter({hasText:'Fixture Archived Hall'}).count(),0);
+    const locked=page.getByRole('button',{name:'Timing locked'});
+    assert.equal(await locked.count()>=1,true);
+    assert.equal(await locked.first().isDisabled(),true);
+    assert.equal(await page.getByRole('button',{name:'Smart scheduling for Robotics Arena'}).count(),0);
+    await page.getByRole('button',{name:'Venues',exact:true}).click();
+    await page.getByRole('heading',{name:'Venue management'}).waitFor();
+    await page.getByLabel('Search venues').fill('Fixture Archived Hall');
+    await page.getByText('Fixture Archived Hall',{exact:true}).waitFor();
+    await page.getByText('Archived',{exact:true}).waitFor();
+    assert.deepEqual(errors,[]);
+  }finally{await browser.close()}
+});
+test('a status decision on a changed proposal reloads the latest values instead of saving stale input',{skip:browserSkip,timeout:60000},async()=>{
+  const browser=await launchBrowser();
+  try{
+    const page=await browser.newPage({viewport:{width:1280,height:900}}),errors=[];
+    page.on('pageerror',err=>errors.push(err.message));
+    await page.goto(base+'/preview?staleDecision=1#/proposals?proposal=10000000-0000-4000-8000-000000000001');
+    await page.getByRole('heading',{name:'Neural Buildathon',exact:true}).waitFor();
+    await page.getByLabel('Review status').selectOption('approved');
+    await page.getByRole('button',{name:'Save decision'}).click();
+    await page.getByText(/The latest values were reloaded/).waitFor();
+    assert.equal(await page.getByLabel('Review status').inputValue(),'under_consideration');
+    assert.equal(await page.getByLabel(/Reviewer note/).inputValue(),'Another reviewer updated this proposal.');
+    assert.equal(await page.getByText('Review decision saved.',{exact:true}).count(),0);
+    assert.deepEqual(errors,[]);
+  }finally{await browser.close()}
+});
+test('analytics shows unambiguous root validation and retryable busy errors',{skip:browserSkip,timeout:60000},async()=>{
+  const browser=await launchBrowser();
+  try{
+    const page=await browser.newPage({viewport:{width:1280,height:900}}),errors=[];
+    page.on('pageerror',err=>errors.push(err.message));
+    await page.goto(base+'/preview?analytics=demo&analyticsError=busy#/analytics');
+    await page.getByRole('heading',{name:'Analytics',exact:true}).waitFor();
+    await page.getByText('The database is busy. Please retry in a moment.',{exact:true}).waitFor();
+    await page.getByRole('button',{name:'Retry',exact:true}).waitFor();
+    await page.goto(base+'/preview?analytics=demo&analyticsError=form#/analytics');
+    await page.getByRole('heading',{name:'Analytics',exact:true}).waitFor();
+    await page.getByText('Unrecognized analytics query',{exact:true}).waitFor();
+    assert.equal(await page.getByText(/ form:/).count(),0);
+    assert.deepEqual(errors,[]);
+  }finally{await browser.close()}
+});
+
+
+test('venue availability conflicts list the blocking approved bookings',{skip:browserSkip,timeout:60000},async()=>{
+  const browser=await launchBrowser();
+  try{
+    const page=await browser.newPage({viewport:{width:1280,height:900}}),errors=[];
+    page.on('pageerror',err=>errors.push(err.message));
+    await page.goto(base+'/preview#/venues');
+    await page.getByRole('heading',{name:'Venue management'}).waitFor();
+    await page.getByLabel('Search venues').fill('SJT 101');
+    await page.getByRole('button',{name:'Manage SJT 101'}).click();
+    await page.getByLabel('Opening hours date (IST)').first().fill(baseDate);
+    await page.getByLabel('Interval 1 end (IST)').fill(baseDate+'T11:00');
+    await page.getByRole('button',{name:'Save availability'}).click();
+    await page.getByText('This change conflicts with 1 approved booking. Review the listed bookings and coverage.',{exact:true}).waitFor();
+    const alert=page.getByRole('alert').filter({hasText:'Robotics Arena'});
+    await alert.getByText('Robotics Arena',{exact:true}).waitFor();
+    await alert.getByText(/expected/).waitFor();
+    assert.deepEqual(errors,[]);
+  }finally{await browser.close()}
+});
+
+
+test('route-provided status is not treated as an active filter until changed',{skip:browserSkip,timeout:60000},async()=>{
+  const browser=await launchBrowser();
+  try{
+    const page=await browser.newPage({viewport:{width:1280,height:900}}),errors=[];
+    page.on('pageerror',err=>errors.push(err.message));
+    await page.goto(base+'/preview#/proposals?status=pending');
+    await page.getByRole('heading',{name:'Proposals',exact:true}).waitFor();
+    await page.locator('.data-table tbody tr').first().waitFor();
+    assert.equal(await page.getByRole('button',{name:'Clear filters'}).isDisabled(),true);
+    await page.getByRole('combobox',{name:'Filter by status'}).selectOption('approved');
+    assert.equal(await page.getByRole('button',{name:'Clear filters'}).isEnabled(),true);
+    await page.getByRole('button',{name:'Clear filters'}).click();
+    assert.equal(await page.getByRole('combobox',{name:'Filter by status'}).inputValue(),'pending');
+    assert.equal(await page.getByRole('button',{name:'Clear filters'}).isDisabled(),true);
+    assert.deepEqual(errors,[]);
+  }finally{await browser.close()}
+});
+test('non-super administrators are redirected away from a directly opened access route',{skip:browserSkip,timeout:60000},async()=>{
+  const browser=await launchBrowser();
+  try{
+    const page=await browser.newPage({viewport:{width:1280,height:900}}),errors=[];
+    page.on('pageerror',err=>errors.push(err.message));
+    await page.goto(base+'/preview');
+    await page.getByRole('heading',{name:'Overview',exact:true}).waitFor();
+    await page.evaluate(()=>{window.location.hash='#/access';});
+    await page.waitForFunction(()=>window.location.hash==='#/overview');
+    await page.getByRole('heading',{name:'Overview',exact:true}).waitFor();
+    assert.equal(await page.getByText('This page requires Super Admin access.').count(),0);
+    assert.deepEqual(errors,[]);
+  }finally{await browser.close()}
 });

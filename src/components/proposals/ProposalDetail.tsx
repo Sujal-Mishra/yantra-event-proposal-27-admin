@@ -3,7 +3,7 @@ import {SchedulingSuggestions} from '@/components/proposals/SchedulingSuggestion
 import type {ScheduleSuggestion} from '@/lib/schedulingSuggestions';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { AlertTriangle, ArrowLeft, Check, ChevronDown, Download, ImageOff } from 'lucide-react';
-import { ApiError, errorMessage, venueClashes } from '@/lib/api';
+import { ApiError, errorMessage, isAbortError, venueClashes } from '@/lib/api';
 import { statusLabels, typeLabels, type AdminApi, type Audit, type Conflict, type LogisticsUpdate, type Proposal, type ProposalDocument, type Status, type StatusUpdate } from '@/lib/contracts';
 import { dateLabel, inputToIso, istInput, money, timeLabel } from '@/lib/time';
 import { ui, statusBadge } from '@/lib/ui';
@@ -15,8 +15,16 @@ type ConflictState = { pending: Extract<Mutation, {kind:'decision' | 'logistics'
 const statuses: Status[] = ['pending','under_consideration','approved','rejected'];
 const actionLabels: Record<string,string> = {
   created: 'Proposal submitted', updated: 'Proposal updated', logo_changed: 'Logo changed',
+  document_changed: 'Attachment changed', featured_changed: 'Featured rank changed',
   status_changed: 'Review decision changed', logistics_changed: 'Logistics updated',
 };
+function changedSnapshot(from:unknown,to:unknown){
+  if(!from||!to||typeof from!=='object'||typeof to!=='object'||Array.isArray(from)||Array.isArray(to))return {from,to};
+  const before=from as Record<string,unknown>,after=to as Record<string,unknown>;
+  const keys=[...new Set([...Object.keys(before),...Object.keys(after)])].filter(key=>JSON.stringify(before[key])!==JSON.stringify(after[key]));
+  return {from:Object.fromEntries(keys.map(key=>[key,before[key]])),to:Object.fromEntries(keys.map(key=>[key,after[key]]))};
+}
+function kindText(value:unknown){return value==='budget'?'Budget document':value==='event_description'?'Event description':displayValue(value);}
 const detailLabels: Record<string,string> = {
   competition_structure: 'Competition structure', competition_rules: 'Competition rules', judgement_criteria: 'Judging criteria',
   faqs: 'Frequently asked questions', team_size: 'Team size', workshop_outcome: 'Workshop outcome',
@@ -40,7 +48,7 @@ const detailSection = 'rounded bg-white p-5 shadow-[0_1px_2px_rgba(56,65,74,0.15
 const detailGrid = 'mt-3 grid grid-cols-2 gap-x-[18px] gap-y-3.5 max-[820px]:gap-3 max-[540px]:grid-cols-1';
 const panelHead = 'flex flex-wrap items-center justify-between gap-3 border-b border-[#e9ebec] pb-3 mb-4';
 
-function Logo({api,proposal}:{api:AdminApi;proposal:Proposal}) {
+function Logo({api,proposal,revision}:{api:AdminApi;proposal:Proposal;revision:number}) {
   const [url,setUrl]=useState<string|null>(null);
   const [failed,setFailed]=useState(false);
   useEffect(()=>{
@@ -51,9 +59,9 @@ function Logo({api,proposal}:{api:AdminApi;proposal:Proposal}) {
       if(controller.signal.aborted)return;
       localUrl=URL.createObjectURL(blob);
       setUrl(localUrl);
-    }).catch(()=>{if(!controller.signal.aborted)setFailed(true);});
+    }).catch(err=>{if(!controller.signal.aborted&&!isAbortError(err))setFailed(true);});
     return ()=>{controller.abort();if(localUrl)URL.revokeObjectURL(localUrl);};
-  },[api,proposal.id,proposal.logo_url]);
+  },[api,proposal.id,proposal.logo_url,proposal.updated_at,revision]);
   const logoLabel=proposal.logo_url&&failed?'Logo unavailable':'No logo submitted';
   let content:ReactNode;
   if(url&&!failed)content=<img className="h-full w-full object-contain" src={url} alt={proposal.event_title+' logo'} onError={()=>setFailed(true)}/>;
@@ -69,7 +77,7 @@ function HistoryValue({value}:{value:unknown}) {
   const entries=Object.entries(value);
   if(!entries.length)return <span className="text-[#878a99]">No previous value</span>;
   return <dl className="history-changes m-0 grid gap-1 border-0 bg-transparent p-0 text-[11.5px] [overflow-wrap:anywhere]">
-    {entries.map(([key,val])=><div key={key}><dt className="text-[11px] font-medium text-[#878a99]">{label(key)}</dt><dd className="m-0 mb-1.5 text-[#495057]">{key==='status'?statusText(val)??displayValue(val):key.endsWith('_at')&&typeof val==='string'?displayMoment(val):displayValue(val)}</dd></div>)}
+    {entries.map(([key,val])=><div key={key}><dt className="text-[11px] font-medium text-[#878a99]">{label(key)}</dt><dd className="m-0 mb-1.5 text-[#495057]">{key==='status'?statusText(val)??displayValue(val):key==='featured_rank'&&val===null?<span className="text-[#878a99]">Not featured</span>:key==='kind'?kindText(val):key==='sha256'&&typeof val==='string'?<code title={val}>{val.slice(0,12)}…</code>:key==='preferred_venue'&&typeof val==='string'?val.trim()||'Unassigned venue':key.endsWith('_at')&&typeof val==='string'?displayMoment(val):displayValue(val)}</dd></div>)}
   </dl>;
 }
 function AuditHistory({api,id,revision}:{api:AdminApi;id:string;revision:number}) {
@@ -80,8 +88,8 @@ function AuditHistory({api,id,revision}:{api:AdminApi;id:string;revision:number}
     const controller=new AbortController();
     setItems(null);setError(null);
     api.history(id,controller.signal).then(result=>{
-      if(!controller.signal.aborted)setItems([...result].sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at)));
-    }).catch(err=>{if(!controller.signal.aborted)setError(errorMessage(err));});
+      if(!controller.signal.aborted)setItems([...result].sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at)||b.id.localeCompare(a.id)));
+    }).catch(err=>{if(!controller.signal.aborted&&!isAbortError(err))setError(errorMessage(err));});
     return ()=>controller.abort();
   },[api,id,revision,attempt]);
   return <section className={detailSection} aria-labelledby="audit-heading">
@@ -89,42 +97,47 @@ function AuditHistory({api,id,revision}:{api:AdminApi;id:string;revision:number}
     {error?<div className={ui.error+' flex flex-wrap items-center gap-2'} role="alert">{error} <button type="button" className={ui.btn+' '+ui.btnSecondary} onClick={()=>setAttempt(n=>n+1)}>Retry history</button></div>:
       !items?<SkeletonRows rows={3} label="Loading activity"/>:
       items.length===0?<p className="text-[12.5px] text-[#878a99]">No recorded activity yet.</p>:
-      <ol className="m-0 grid list-none p-0">{items.map(item=><li className="history-item border-b border-[#e9ebec] py-3 text-[12.5px] leading-normal [overflow-wrap:anywhere] last:border-0 last:pb-0" key={item.id}>
+      <ol className="m-0 grid list-none p-0">{items.map(item=>{const snapshot=item.action==='updated'?changedSnapshot(item.from_value,item.to_value):{from:item.from_value,to:item.to_value};return <li className="history-item border-b border-[#e9ebec] py-3 text-[12.5px] leading-normal [overflow-wrap:anywhere] last:border-0 last:pb-0" key={item.id}>
         <strong className="font-medium text-[#495057]">{actionLabels[item.action]??label(item.action)}</strong>
         <div className="mt-0.5 flex flex-wrap items-center justify-between gap-1 text-[11px] text-[#878a99]"><span>{item.actor_email}</span><time dateTime={item.created_at}>{displayMoment(item.created_at)}</time></div>
         <details className="mt-1.5"><summary className="cursor-pointer text-[11.5px] font-medium text-[#2e3191]">View change details <ChevronDown size={13} className="inline"/></summary>
-          <div className="history-changes mt-2 grid grid-cols-2 gap-3 rounded border border-[#e9ebec] bg-[#f9fbfc] p-2.5 max-[540px]:grid-cols-1"><div><h4 className="mb-1.5 text-[11px] font-medium uppercase tracking-wide text-[#878a99]">Before</h4><HistoryValue value={item.from_value}/></div><div><h4 className="mb-1.5 text-[11px] font-medium uppercase tracking-wide text-[#878a99]">After</h4><HistoryValue value={item.to_value}/></div></div>
+          <div className="history-changes mt-2 grid grid-cols-2 gap-3 rounded border border-[#e9ebec] bg-[#f9fbfc] p-2.5 max-[540px]:grid-cols-1"><div><h4 className="mb-1.5 text-[11px] font-medium uppercase tracking-wide text-[#878a99]">Before</h4><HistoryValue value={snapshot.from}/></div><div><h4 className="mb-1.5 text-[11px] font-medium uppercase tracking-wide text-[#878a99]">After</h4><HistoryValue value={snapshot.to}/></div></div>
         </details>
-      </li>)}</ol>}
+      </li>})}</ol>}
   </section>;
 }
-function Attachments({api,id}:{api:AdminApi;id:string}) {
+function Attachments({api,id,revision}:{api:AdminApi;id:string;revision:number}) {
   const [documents,setDocuments]=useState<ProposalDocument[]|null>(null);
   const [error,setError]=useState('');
+  const [downloadError,setDownloadError]=useState<{text:string;item:ProposalDocument}|null>(null);
   const [retry,setRetry]=useState(0);
   const [downloading,setDownloading]=useState<string|null>(null);
   const downloadController=useRef<AbortController|null>(null);
+  const mounted=useRef(true);
+  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
   useEffect(()=>{
     const controller=new AbortController();
-    setDocuments(null);setError('');
-    api.documents(id,controller.signal).then(items=>{if(!controller.signal.aborted)setDocuments(items);}).catch(err=>{if(!controller.signal.aborted)setError(errorMessage(err));});
-    return()=>{controller.abort();downloadController.current?.abort();};
-  },[api,id,retry]);
+    setDocuments(null);setError('');setDownloadError(null);
+    api.documents(id,controller.signal).then(items=>{if(!controller.signal.aborted)setDocuments(items);}).catch(err=>{if(!controller.signal.aborted&&!isAbortError(err))setError(errorMessage(err));});
+    return()=>{controller.abort();};
+  },[api,id,retry,revision]);
+  useEffect(()=>()=>{downloadController.current?.abort();},[id]);
   async function download(item:ProposalDocument){
     if(downloadController.current)return;
-    const controller=new AbortController();downloadController.current=controller;setDownloading(item.kind);setError('');
+    const controller=new AbortController();downloadController.current=controller;setDownloading(item.kind);setDownloadError(null);
     try{
       const blob=await api.document(id,item.kind,controller.signal);
       if(controller.signal.aborted)return;
       const link=document.createElement('a'),url=URL.createObjectURL(blob);
       link.href=url;link.download=item.file_name.replace(/[\\/\x00-\x1f]/g,'_')||'attachment';document.body.append(link);link.click();link.remove();
       setTimeout(()=>URL.revokeObjectURL(url),1000);
-    }catch(err){if(!controller.signal.aborted)setError(errorMessage(err));}
-    finally{downloadController.current=null;if(!controller.signal.aborted)setDownloading(null);}
+    }catch(err){if(!controller.signal.aborted&&!isAbortError(err))setDownloadError({text:errorMessage(err),item});}
+    finally{downloadController.current=null;if(mounted.current)setDownloading(null);}
   }
   return <section className={detailSection} aria-labelledby="attachments-title">
     <header className={panelHead}><h2 id="attachments-title" className={ui.panelTitle}>Attachments</h2></header>
     {error&&<div role="alert" className={ui.error+' flex flex-wrap items-center gap-2'}>{error} <button type="button" className={ui.btn+' '+ui.btnSecondary} onClick={()=>setRetry(x=>x+1)}>Retry attachments</button></div>}
+    {downloadError&&<div role="alert" className={ui.error+' flex flex-wrap items-center gap-2'}>{downloadError.text} <button type="button" className={ui.btn+' '+ui.btnSecondary} disabled={downloading!==null} onClick={()=>void download(downloadError.item)}>Retry download</button></div>}
     {!documents&&!error&&<div className="grid gap-2" role="status" aria-label="Loading attachments"><span className="sr-only">Loading attachments…</span>{Array.from({length:2},(_,i)=><div key={i} className="flex items-center justify-between gap-2.5 rounded border border-[#e9ebec] bg-[#f9fbfc] px-3 py-2.5"><div className="grid flex-1 gap-1.5"><Skeleton className="h-3 w-28"/><Skeleton className="h-2.5 w-36"/></div><Skeleton className="h-7 w-24 rounded"/></div>)}</div>}
     {documents?.length===0&&<p className="text-[12.5px] text-[#878a99]">No attachments submitted.</p>}
     {documents&&documents.length>0&&<ul className="m-0 grid list-none gap-2 p-0">{documents.map(item=><li key={item.kind} className="flex items-center justify-between gap-2.5 rounded border border-[#e9ebec] bg-[#f9fbfc] px-3 py-2.5 max-[540px]:flex-col max-[540px]:items-stretch">
@@ -144,10 +157,10 @@ function SubmittedFields({proposal}:{proposal:Proposal}) {
         <Field name="Event type">{typeLabels[proposal.type]??proposal.type}</Field>
         <Field name="Organizing club / chapter">{displayValue(proposal.cc_name)}</Field>
         <Field name="Collaborating organization">{displayValue(proposal.collaborating_cc)}</Field>
-        {proposal.event_category!=null&&<Field name="Category">{displayValue(proposal.event_category)}</Field>}
-        {proposal.event_subcategory!=null&&<Field name="Subcategory">{displayValue(proposal.event_subcategory)}</Field>}
-        {proposal.tagline!=null&&<Field name="Tagline">{displayValue(proposal.tagline)}</Field>}
-        {proposal.chief_guest_judge_details!=null&&<Field name="Chief guests / judges">{displayValue(proposal.chief_guest_judge_details)}</Field>}
+        {!!proposal.event_category&&<Field name="Category">{displayValue(proposal.event_category)}</Field>}
+        {!!proposal.event_subcategory&&<Field name="Subcategory">{displayValue(proposal.event_subcategory)}</Field>}
+        {!!proposal.tagline&&<Field name="Tagline">{displayValue(proposal.tagline)}</Field>}
+        {!!proposal.chief_guest_judge_details&&<Field name="Chief guests / judges">{displayValue(proposal.chief_guest_judge_details)}</Field>}
         {proposal.previously_organized!=null&&<Field name="Previously organized">{displayValue(proposal.previously_organized)}</Field>}
         <Field name="Eligible years">{eligible.length?eligible.join(', '):'Not specified'}</Field>
       </dl>
@@ -165,13 +178,13 @@ function SubmittedFields({proposal}:{proposal:Proposal}) {
         <Field name="Overnight">{proposal.is_overnight?'Yes':'No'}</Field>
         <Field name="Expected sponsorship">{money(proposal.expected_sponsorship)}</Field>
         <Field name="Expected prize money">{money(proposal.expected_prize_money)}</Field>
-        {proposal.registration_type!=null&&<Field name="Registration">{proposal.registration_type==='paid'?'Paid':'Free'}</Field>}
+        {!!proposal.registration_type&&<Field name="Registration">{proposal.registration_type==='paid'?'Paid':'Free'}</Field>}
         {proposal.registration_fee!=null&&<Field name="Fee before GST">{money(proposal.registration_fee)}</Field>}
         {proposal.gst_percent!=null&&<Field name="GST">{proposal.gst_percent}%</Field>}
-        {proposal.fee_calculation_method!=null&&<Field name="Fee basis">{proposal.fee_calculation_method==='per_team'?'Per team':'Per individual'}</Field>}
-        {proposal.event_format!=null&&<Field name="Format">{proposal.event_format==='team'?'Team':'Individual'}</Field>}
+        {!!proposal.fee_calculation_method&&<Field name="Fee basis">{proposal.fee_calculation_method==='per_team'?'Per team':'Per individual'}</Field>}
+        {!!proposal.event_format&&<Field name="Format">{proposal.event_format==='team'?'Team':'Individual'}</Field>}
         {proposal.min_team_members!=null&&proposal.max_team_members!=null&&<Field name="Team size">{proposal.min_team_members}–{proposal.max_team_members} members</Field>}
-        {proposal.event_open_for!=null&&<Field name="Open to">{label(proposal.event_open_for)}</Field>}
+        {!!proposal.event_open_for&&<Field name="Open to">{label(proposal.event_open_for)}</Field>}
       </dl>
     </section>
     <section className={detailSection}>
@@ -180,7 +193,7 @@ function SubmittedFields({proposal}:{proposal:Proposal}) {
         <Field name="Point of contact">{displayValue(proposal.poc_name)}</Field>
         <Field name="Registration number">{displayValue(proposal.poc_registration_number)}</Field>
         <Field name="Contact number">{displayValue(proposal.poc_contact)}</Field>
-        {proposal.requester_whatsapp!=null&&<Field name="Requester WhatsApp">{displayValue(proposal.requester_whatsapp)}</Field>}
+        {!!proposal.requester_whatsapp&&<Field name="Requester WhatsApp">{displayValue(proposal.requester_whatsapp)}</Field>}
         <Field name="Submitted by">{displayValue(proposal.submitted_by_email)}</Field>
         <Field name="Submitted on">{displayMoment(proposal.created_at)}</Field>
         <Field name="Last updated">{displayMoment(proposal.updated_at)}</Field>
@@ -212,7 +225,7 @@ function LoadedDetail({api,proposal:initial,onBack,onChanged,onGuardChange,backL
     const controller=new AbortController();
     api.venues(undefined,controller.signal).then(result=>{
       if(!controller.signal.aborted)setKnownVenues(result.venues.filter(v=>v.active).map(v=>({name:v.name,capacity:v.capacity})));
-    }).catch(()=>{if(!controller.signal.aborted)setKnownVenues([]);});
+    }).catch(err=>{if(!controller.signal.aborted&&!isAbortError(err))setKnownVenues([]);});
     return()=>controller.abort();
   },[api]);
   const [start,setStart]=useState(istInput(initial.start_at));
@@ -226,11 +239,52 @@ function LoadedDetail({api,proposal:initial,onBack,onChanged,onGuardChange,backL
   const [failure,setFailure]=useState<{kind:Mutation['kind'];text:string}|null>(null);
   const [conflict,setConflict]=useState<ConflictState|null>(null);
   const [confirmed,setConfirmed]=useState(false);
+  const dirtyRef=useRef(false),busyRef=useRef(false),refreshId=useRef(0);
+  const refreshClean=useRef<()=>void>(()=>{});
+  refreshClean.current=()=>{
+    if(lock.current||busyRef.current||dirtyRef.current)return;
+    const id=++refreshId.current;
+    void api.proposal(proposal.id).then(latest=>{
+      if(!mounted.current||id!==refreshId.current||lock.current||busyRef.current||dirtyRef.current||latest.updated_at===proposal.updated_at)return;
+      const changedDecision=latest.status!==proposal.status||latest.admin_note!==proposal.admin_note;
+      const changedLogistics=latest.preferred_venue!==proposal.preferred_venue||Date.parse(latest.start_at)!==Date.parse(proposal.start_at)||Date.parse(latest.end_at)!==Date.parse(proposal.end_at);
+      const changedRank=latest.featured_rank!==proposal.featured_rank;
+      const kind:Mutation['kind']=changedDecision?'decision':changedLogistics?'logistics':changedRank?'featured':'decision';
+      setProposal(latest);setDecision(latest.status);setNote(latest.admin_note??'');setVenue(latest.preferred_venue);
+      setStart(istInput(latest.start_at));setEnd(istInput(latest.end_at));setChosenSuggestion(null);
+      setRank(latest.featured_rank===null?'':String(latest.featured_rank));setRevision(n=>n+1);
+      onChanged();setNotice({kind,text:'Latest proposal values reloaded.'});
+    }).catch(()=>{});
+  };
   useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
+  useEffect(()=>{
+    const onFocus=()=>refreshClean.current();
+    const onVisibility=()=>{if(document.visibilityState==='visible')refreshClean.current();};
+    window.addEventListener('focus',onFocus);document.addEventListener('visibilitychange',onVisibility);
+    return()=>{window.removeEventListener('focus',onFocus);document.removeEventListener('visibilitychange',onVisibility);};
+  },[]);
   function resetConflict(){setConflict(null);setConfirmed(false);}
   function resetMessage(){setNotice(null);setFailure(null);resetConflict();}
+  async function reloadAfterConflict(kind:Mutation['kind'],message:string){
+    refreshId.current++;
+    const wasDecisionDirty=decisionDirty,wasLogisticsDirty=logisticsDirty,wasRankDirty=rankDirty;
+    const latest=await api.proposal(proposal.id).catch(()=>null);
+    if(!mounted.current)return;
+    resetConflict();
+    if(!latest){setFailure({kind,text:message});return;}
+    if(latest.updated_at===proposal.updated_at){
+      setFailure({kind,text:'Another change was saved at the same time. Please retry.'});
+      return;
+    }
+    setProposal(latest);
+    if(kind==='decision'||!wasDecisionDirty){setDecision(latest.status);setNote(latest.admin_note??'');}
+    if(kind==='logistics'||!wasLogisticsDirty){setVenue(latest.preferred_venue);setStart(istInput(latest.start_at));setEnd(istInput(latest.end_at));setChosenSuggestion(null);}
+    if(kind==='featured'||!wasRankDirty)setRank(latest.featured_rank===null?'':String(latest.featured_rank));
+    setRevision(n=>n+1);onChanged();
+    setFailure({kind,text:message+' The latest values were reloaded; review them before saving again.'});
+  }
   const decisionDirty=proposal.status!==decision||(proposal.admin_note??'')!==note.trim();
-  const logisticsDirty=proposal.preferred_venue!==venue.trim()||istInput(proposal.start_at)!==start||istInput(proposal.end_at)!==end||
+  const logisticsDirty=proposal.preferred_venue.trim()!==venue.trim()||istInput(proposal.start_at)!==start||istInput(proposal.end_at)!==end||
     (chosenSuggestion!==null&&((start===istInput(chosenSuggestion.start_at)&&Date.parse(chosenSuggestion.start_at)!==Date.parse(proposal.start_at))||(end===istInput(chosenSuggestion.end_at)&&Date.parse(chosenSuggestion.end_at)!==Date.parse(proposal.end_at))));
   function selectSuggestion(suggestion:ScheduleSuggestion){
     if(lock.current)return;
@@ -238,11 +292,13 @@ function LoadedDetail({api,proposal:initial,onBack,onChanged,onGuardChange,backL
     setStart(istInput(suggestion.start_at));setEnd(istInput(suggestion.end_at));resetMessage();
   }
   const rankDirty=rank.trim()!==(proposal.featured_rank===null?'':String(proposal.featured_rank));
+  dirtyRef.current=decisionDirty||logisticsDirty||rankDirty;busyRef.current=!!busy;
   useEffect(()=>{onGuardChange({dirty:decisionDirty||logisticsDirty||rankDirty,busy:!!busy});return()=>onGuardChange({dirty:false,busy:false});},[decisionDirty,logisticsDirty,rankDirty,busy,onGuardChange]);
   async function mutate(action:Mutation,force=false){
     if(lock.current)return;
     if(force&&action.kind==='featured')return;
-    lock.current=true;
+    lock.current=true;refreshId.current++;
+    const wasDecisionDirty=decisionDirty,wasLogisticsDirty=logisticsDirty,wasRankDirty=rankDirty;
     setBusy(action.kind);setFailure(null);setNotice(null);
     if(!force)resetConflict();
     try {
@@ -252,18 +308,20 @@ function LoadedDetail({api,proposal:initial,onBack,onChanged,onGuardChange,backL
       else updated=await api.featured(proposal.id,action.rank);
       if(!mounted.current){onChanged();return;}
       setProposal(updated);
-      if(action.kind==='decision'){setDecision(updated.status);setNote(updated.admin_note??'');if(!logisticsDirty){setVenue(updated.preferred_venue);setStart(istInput(updated.start_at));setEnd(istInput(updated.end_at));setChosenSuggestion(null);}}
-      if(action.kind==='logistics'){setChosenSuggestion(null);setVenue(updated.preferred_venue);setStart(istInput(updated.start_at));setEnd(istInput(updated.end_at));}
-      if(action.kind==='featured')setRank(updated.featured_rank===null?'':String(updated.featured_rank));
+      if(action.kind==='decision'||!wasDecisionDirty){setDecision(updated.status);setNote(updated.admin_note??'');}
+      if(action.kind==='logistics'||!wasLogisticsDirty){setChosenSuggestion(null);setVenue(updated.preferred_venue);setStart(istInput(updated.start_at));setEnd(istInput(updated.end_at));}
+      if(action.kind==='featured'||!wasRankDirty)setRank(updated.featured_rank===null?'':String(updated.featured_rank));
       resetConflict();
       setRevision(n=>n+1);
       setNotice({kind:action.kind,text:action.kind==='decision'?'Review decision saved.':action.kind==='logistics'?'Event logistics updated.':'Featured rank updated.'});
       onChanged();
     } catch(err) {
-      if(!mounted.current)return;
+      if(!mounted.current||isAbortError(err))return;
       const clashes=venueClashes(err);
       if(action.kind!=='featured'&&clashes.length>0&&((action.kind==='decision'&&action.body.status==='approved')||action.kind==='logistics')){
         setConflict({pending:action,clashes});setConfirmed(false);
+      }else if(err instanceof ApiError&&((err.code==='BOOKING_STALE'&&action.kind==='logistics')||err.code==='WRITE_CONFLICT')){
+        await reloadAfterConflict(action.kind,err.code==='WRITE_CONFLICT'?'This proposal changed after you opened it.':errorMessage(err));
       }else{
         resetConflict();
         setFailure({kind:action.kind,text:errorMessage(err)});
@@ -275,8 +333,9 @@ function LoadedDetail({api,proposal:initial,onBack,onChanged,onGuardChange,backL
   function submitDecision(e:FormEvent<HTMLFormElement>){
     e.preventDefault();if(lock.current||!decisionDirty)return;
     if(decision==='approved'&&logisticsDirty){setFailure({kind:'decision',text:'Save your logistics changes before approving this proposal.'});return;}
-    if(decision==='rejected'&&!note.trim()){setFailure({kind:'decision',text:'Enter a reviewer note before rejecting this proposal.'});return;}
-    void mutate({kind:'decision',body:{status:decision,...(note.trim()?{admin_note:note.trim()}:{})}});
+    if(decision==='rejected'&&!note.trim()){setFailure({kind:'decision',text:'Enter a reviewer note before requesting changes.'});return;}
+    if(note.trim().length>4000){setFailure({kind:'decision',text:'Reviewer note must be at most 4000 characters.'});return;}
+    void mutate({kind:'decision',body:{status:decision,...(note.trim()?{admin_note:note.trim()}:{}),expected_updated_at:proposal.updated_at}});
   }
   function submitLogistics(e:FormEvent<HTMLFormElement>){
     e.preventDefault();if(lock.current||!logisticsDirty)return;
@@ -285,8 +344,10 @@ function LoadedDetail({api,proposal:initial,onBack,onChanged,onGuardChange,backL
       if(!venue.trim())throw new Error('Enter a venue.');
       const startAt=chosenSuggestion&&start===istInput(chosenSuggestion.start_at)?chosenSuggestion.start_at:start===istInput(proposal.start_at)?proposal.start_at:inputToIso(start);
       const endAt=chosenSuggestion&&end===istInput(chosenSuggestion.end_at)?chosenSuggestion.end_at:end===istInput(proposal.end_at)?proposal.end_at:inputToIso(end);
+      if(venue.trim().length>1000)throw new Error('Venue must be at most 1000 characters.');
       if(Date.parse(startAt)>=Date.parse(endAt))throw new Error('The end time must be after the start time.');
-      void mutate({kind:'logistics',body:{preferred_venue:venue.trim(),start_at:startAt,end_at:endAt}});
+      if(Date.parse(endAt)-Date.parse(startAt)<60000)throw new Error('The event must last at least one minute.');
+      void mutate({kind:'logistics',body:{preferred_venue:venue.trim(),start_at:startAt,end_at:endAt,expected:{preferred_venue:proposal.preferred_venue,start_at:proposal.start_at,end_at:proposal.end_at,expected_capacity:proposal.expected_capacity}}});
     }catch(err){setFailure({kind:'logistics',text:err instanceof Error?err.message:'Enter valid logistics.'});}
   }
   function submitRank(e:FormEvent<HTMLFormElement>){
@@ -309,7 +370,7 @@ function LoadedDetail({api,proposal:initial,onBack,onChanged,onGuardChange,backL
   return <article className="proposal-detail">
     <button className={ui.btn+' '+ui.btnGhost+' mb-2 min-h-[30px] px-0 text-[12.5px] text-[#2e3191] hover:bg-transparent hover:text-[#2e3191]'} type="button" onClick={onBack} disabled={controlsDisabled}><ArrowLeft size={16}/> {backLabel}</button>
     <header className="page-heading detail-header mb-4 flex flex-wrap items-center justify-start gap-3.5">
-      <Logo api={api} proposal={proposal}/>
+      <Logo api={api} proposal={proposal} revision={revision}/>
       <div className="min-w-0 flex-1 basis-60"><h1 className="text-[20px] font-medium tracking-[-0.01em] leading-tight text-[#495057]">{proposal.event_title}</h1><p className="mt-1 text-[12.5px] text-[#878a99]">{proposal.cc_name} · {typeLabels[proposal.type]??proposal.type}</p></div>
       <StatusBadge status={proposal.status}/>
     </header>
@@ -321,15 +382,19 @@ function LoadedDetail({api,proposal:initial,onBack,onChanged,onGuardChange,backL
     <div className="grid grid-cols-[minmax(0,1.55fr)_minmax(290px,350px)] items-start gap-4 max-[1150px]:grid-cols-1">
       <div className="grid min-w-0 gap-4">
         <SubmittedFields proposal={proposal}/>
-        <Attachments api={api} id={proposal.id}/>
+        <Attachments api={api} id={proposal.id} revision={revision}/>
         <AuditHistory api={api} id={proposal.id} revision={revision}/>
       </div>
       <aside className="grid min-w-0 gap-4 max-[1150px]:grid-cols-2 max-[820px]:grid-cols-1" aria-label="Administrative controls">
         <section id="review-decision" tabIndex={-1} className={controlSection}>
           <header className={panelHead}><h2 className={ui.panelTitle}>Decision</h2></header>
           <form className="grid gap-3" onSubmit={submitDecision}>
-            <label className={ui.label}>Review status<select className={ui.input} value={decision} disabled={controlsDisabled} onChange={e=>{setDecision(e.target.value as Status);resetMessage();}}>{statuses.map(status=><option key={status} value={status}>{statusLabels[status]}</option>)}</select></label>
-            <label className={ui.label}>Reviewer note {decision==='rejected'?'(required)':'(optional)'}<textarea className={ui.textarea} value={note} disabled={controlsDisabled} required={decision==='rejected'} rows={4} onChange={e=>{setNote(e.target.value);resetMessage();}} placeholder="Add a clear note about the review decision."/></label>
+            <label className={ui.label}>Review status<select className={ui.input} value={decision} disabled={controlsDisabled} onChange={e=>{const next=e.target.value as Status;if(next!==proposal.status&&(proposal.status==='rejected'||proposal.status==='under_consideration')&&note.trim()===(proposal.admin_note??'').trim())setNote('');setDecision(next);resetMessage();}}>{statuses.map(status=><option key={status} value={status}>{statusLabels[status]}</option>)}</select></label>
+            <div className="grid gap-1.5">
+              <div className="flex items-center justify-between gap-2"><label htmlFor="reviewer-note" className={ui.label}>Reviewer note {decision==='rejected'?'(required)':'(optional)'}</label>{note&&<button type="button" className="border-0 bg-transparent p-0 text-[11.5px] font-medium text-[#2e3191] underline" disabled={controlsDisabled} onClick={()=>{setNote('');resetMessage();}}>Clear note</button>}</div>
+              <textarea id="reviewer-note" className={ui.textarea} value={note} disabled={controlsDisabled} required={decision==='rejected'} rows={4} maxLength={4000} onChange={e=>{setNote(e.target.value);resetMessage();}} placeholder="Add a clear note about the review decision."/>
+              <small className="text-right text-[11px] font-normal text-[#878a99]">{note.length}/4000</small>
+            </div>
             {decision==='approved'&&proposal.status!=='approved'&&<p className="text-[11.5px] leading-normal text-[#878a99]">Approval makes this event available in the approved public catalogue.</p>}
             {proposal.status==='approved'&&decision!=='approved'&&<p className="text-[11.5px] leading-normal text-[#878a99]">Changing this status will remove the event from the approved public catalogue.</p>}
             {decision==='approved'&&logisticsDirty&&<p className="unsaved-label text-[11.5px] font-medium text-[#d29c40]">Save the new venue and times before approving.</p>}
@@ -341,7 +406,7 @@ function LoadedDetail({api,proposal:initial,onBack,onChanged,onGuardChange,backL
         <section className={controlSection}>
           <header className={panelHead}><h2 className={ui.panelTitle}>Logistics</h2></header>
           <form className="grid gap-3" onSubmit={submitLogistics}>
-            <label className={ui.label}>Venue<input className={ui.input} type="text" list="registered-venues" value={venue} required disabled={controlsDisabled} onChange={e=>{setVenue(e.target.value);resetMessage();}}/><datalist id="registered-venues">{knownVenues.map(v=><option key={v.name} value={v.name}>{v.capacity} seats</option>)}</datalist></label>
+            <label className={ui.label} htmlFor="logistics-venue">Venue</label><input id="logistics-venue" className={ui.input} type="text" list="registered-venues" value={venue} required maxLength={1000} disabled={controlsDisabled} onChange={e=>{setVenue(e.target.value);resetMessage();}}/><datalist id="registered-venues">{knownVenues.map(v=><option key={v.name} value={v.name}>{v.capacity} seats</option>)}</datalist>
             <label className={ui.label}>Start date and time (IST)<input className={ui.input} type="datetime-local" value={start} required disabled={controlsDisabled} onChange={e=>{setStart(e.target.value);resetMessage();}}/></label>
             <label className={ui.label}>End date and time (IST)<input className={ui.input} type="datetime-local" value={end} required disabled={controlsDisabled} onChange={e=>{setEnd(e.target.value);resetMessage();}}/></label>
             <p className="text-[11.5px] leading-normal text-[#878a99]">Times are in IST. New assignments need an active registered venue with sufficient capacity and availability.</p>
@@ -373,7 +438,7 @@ function DetailLoader({api,id,onBack,onChanged,onGuardChange,backLabel}:Props) {
     const controller=new AbortController();
     setProposal(null);setFailure(null);
     api.proposal(id,controller.signal).then(value=>{if(!controller.signal.aborted)setProposal(value);}).catch(err=>{
-      if(!controller.signal.aborted)setFailure(err instanceof ApiError&&err.status===404?'This proposal is no longer available.':errorMessage(err));
+      if(!controller.signal.aborted&&!isAbortError(err))setFailure(err instanceof ApiError&&err.status===404?'This proposal is no longer available.':errorMessage(err));
     });
     return ()=>controller.abort();
   },[id,api,retry]);

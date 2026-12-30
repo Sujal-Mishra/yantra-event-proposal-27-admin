@@ -1,16 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { pathToFileURL } from 'node:url';
+import {base,browserSkip,launchBrowser} from './browser-helper.mjs';
+const istDate = (offset) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(Date.now() + offset * 86_400_000));
+const date = istDate(30);
+const noAvailabilityDate = istDate(31);
 
-const base = process.env.YANTRA_PREVIEW_URL || 'http://localhost:3000';
-const driver = process.env.YANTRA_BROWSER_DRIVER;
-const executablePath = process.env.YANTRA_CHROME_EXECUTABLE;
-const date = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
-const noAvailabilityDate = new Date(Date.now() + 31 * 86_400_000).toISOString().slice(0, 10);
-
-test('Smart scheduling shows empty and successful search results, fills the draft and saves only on confirmation', {skip:!driver||!executablePath,timeout:60000}, async()=>{
-  const {chromium}=await import(pathToFileURL(driver).href);
-  const browser=await chromium.launch({headless:true,executablePath,args:['--disable-extensions','--no-first-run','--no-sandbox']});
+test('Smart scheduling shows empty and successful search results, fills the draft and saves only on confirmation', {skip:browserSkip,timeout:60000}, async()=>{
+  const browser=await launchBrowser();
   try {
     const page=await browser.newPage({viewport:{width:1280,height:900}}), errors=[];
     page.on('pageerror',err=>errors.push(err.message));
@@ -22,6 +18,7 @@ test('Smart scheduling shows empty and successful search results, fills the draf
     await page.getByLabel('Search from (IST)').fill(date);
     await page.getByRole('button',{name:'Find available slots'}).click();
     await page.getByText('Fixture Alternative Hall',{exact:true}).waitFor();
+    await page.getByText('Projector · Sound system',{exact:true}).waitFor();
     await page.getByRole('button',{name:'Use this slot'}).click();
     assert.equal(await page.getByLabel('Venue',{exact:true}).inputValue(),'Fixture Alternative Hall');
     assert.equal(await page.getByLabel('Start date and time (IST)').inputValue(),`${date}T14:00`);

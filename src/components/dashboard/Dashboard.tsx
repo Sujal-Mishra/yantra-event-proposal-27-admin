@@ -4,7 +4,7 @@ import { AlertCircle, ArrowRight, RefreshCcw } from 'lucide-react';
 import type { AdminApi, Proposal, Status } from '@/lib/contracts';
 import { statusLabels, typeLabels } from '@/lib/contracts';
 import { dateLabel, timeLabel, upcomingCursor } from '@/lib/time';
-import { errorMessage } from '@/lib/api';
+import { errorMessage, isAbortError } from '@/lib/api';
 import { ui } from '@/lib/ui';
 import { DashboardSkeleton } from '@/components/Skeleton';
 
@@ -27,7 +27,7 @@ function QueueRow({ proposal, onOpen, schedule = false }: { proposal: Proposal; 
       <button type="button" className="flex w-full items-center justify-between gap-3 border-0 bg-transparent py-3 text-left text-[#495057] hover:text-[#2e3191]" onClick={() => onOpen(proposal.id)}>
         <span className="grid min-w-0 flex-1 gap-0.5 text-left">
           <strong className="break-words text-[13px] font-medium text-inherit">{proposal.event_title}</strong>
-          <span className="break-words text-[11.5px] leading-normal text-[#878a99]">{proposal.cc_name} · {typeLabels[proposal.type]}{schedule ? ` · ${proposal.preferred_venue}` : ''}</span>
+          <span className="break-words text-[11.5px] leading-normal text-[#878a99]">{proposal.cc_name} · {typeLabels[proposal.type]}{schedule ? ` · ${proposal.preferred_venue?.trim() || 'Unassigned venue'}` : ''}</span>
         </span>
         <span className="flex shrink-0 flex-col items-end gap-0.5 whitespace-nowrap text-[11.5px] tabular-nums text-[#878a99]">
           <span>{dateLabel(proposal.start_at)}</span>
@@ -62,7 +62,7 @@ export function Dashboard({ api, onOpen, onBrowse, onSchedule, refresh }: Dashbo
         pending: pending.data, upcoming: upcoming.data, upcomingCount: upcoming.pagination.total
       }});
     }).catch(error => {
-      if (!live || signal.aborted) return;
+      if (!live || signal.aborted || isAbortError(error)) return;
       setState({ kind: 'error', message: errorMessage(error) });
     });
     return () => { live = false; controller.abort(); };

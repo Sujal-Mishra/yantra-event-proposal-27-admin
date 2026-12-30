@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next';
+import { connection } from 'next/server';
 import type { ReactNode } from 'react';
 import '../styles/globals.css';
 
@@ -14,6 +15,7 @@ export const viewport: Viewport = {
   themeColor: '#2e3191',
 };
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  await connection();
   return <html lang="en"><body><div id="root">{children}</div></body></html>;
 }

@@ -15,3 +15,12 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
+
+## Yantra admin project commands
+
+- Node 24 (`engines` / `.nvmrc`). Use `npm ci`.
+- `npm run lint`, `npm run typecheck`, `npm run test:unit`, `npm run build`, `npm run test:build`, `npm run verify`.
+- Browser tests: run `npm run dev` first, then `npm run test:browser` (uses `playwright-core` and an installed Chrome/Chromium; `YANTRA_REQUIRE_BROWSER=1` prevents silent skips).
+- Keep API contracts and error codes aligned with the backend `docs/API.md`; update `tests/harness.tsx` when backend validation/response shapes change.
+- Never commit `.env.local`, tokens, or private proposal data; the `/preview` route is development-only and excluded from production builds.

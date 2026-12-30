@@ -1,7 +1,6 @@
 'use client';
 import type { ReactNode } from 'react';
 import { ArrowRight, CircleAlert, LockKeyhole, LogOut, RefreshCw, TimerReset } from 'lucide-react';
-import { Brand } from '@/components/Brand';
 import type { Provider } from '@/lib/contracts';
 import type { GateState } from '@/lib/session';
 import { ui } from '@/lib/ui';
@@ -52,7 +51,7 @@ export function ConfigurationError({ message }: { message: string }) {
   return (
     <GateShell>
       <div className="flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-[0.08em] text-[#2e3191]"><CircleAlert size={16} /> Setup required</div>
-      <h2 className="text-center text-[24px] font-medium text-[#495057]">Connect your workspace.</h2>
+      <h1 className="text-center text-[24px] font-medium text-[#495057]">Connect your workspace.</h1>
       <p className="text-center text-[14px] leading-relaxed text-[#878a99]">The admin interface needs the institutional authentication and proposal API origins.</p>
       <div className="flex items-start gap-2 rounded border border-[#e9ebec] bg-[#f3f6f9] px-4 py-3 text-[13px] leading-relaxed text-[#495057]"><CircleAlert size={18} className="mt-px shrink-0 text-[#2e3191]" /><span>{message}</span></div>
       <p className="text-center text-[13px] text-[#878a99]">No student or proposal records have been loaded.</p>
@@ -102,7 +101,7 @@ export function AuthGate({ state, microsoftEnabled, onSignIn, onSignOut, onRetry
           </span>
         )}
       </header>
-      <h2 className="text-center text-[24px] font-medium tracking-[-0.01em] text-[#495057]">{heading}</h2>
+      <h1 className="text-center text-[24px] font-medium tracking-[-0.01em] text-[#495057]">{heading}</h1>
       <p className="mx-auto min-h-[3.2em] max-w-[46ch] text-center text-[14px] leading-relaxed text-[#878a99]">{description}</p>
 
       {gate === 'checking' && (
